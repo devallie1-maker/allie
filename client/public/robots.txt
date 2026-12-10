@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /malak45
+Disallow: /admin
+Disallow: /checkout
+Disallow: /profile
+Disallow: /orders
+
+Sitemap: /sitemap.xml
+
