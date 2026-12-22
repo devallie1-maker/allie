@@ -193,7 +193,7 @@ export default function Home() {
             <h1 className="studio-title">
               Crafted for
               <br />
-              aura<span>.</span>
+              aura<span>.</span> with ALLIE
             </h1>
 
             <div className="studio-meta">
