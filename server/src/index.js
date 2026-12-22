@@ -36,6 +36,20 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan('dev'));
 
+// Ensure DB/Supabase connections initialize once (works for both local server & Vercel serverless)
+let initPromise = null;
+function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = Promise.all([connectDB(), initSupabaseDb()]);
+  }
+  return initPromise;
+}
+
+app.use(async (_req, _res, next) => {
+  await ensureInitialized();
+  next();
+});
+
 // API Routes
 app.use('/api/products', productsRoutes);
 app.use('/api/orders', ordersRoutes);
@@ -46,19 +60,23 @@ app.use('/api', publicRoutes);
 // Serve sitemap.xml at root too for SEO crawlers
 app.get('/sitemap.xml', (req, res) => res.redirect(301, '/api/sitemap.xml'));
 
-// Serve built React frontend in production if present
-const clientDist = path.resolve(__dirname, '../../client/dist');
-if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api')) return next();
-    res.sendFile(path.join(clientDist, 'index.html'));
+// Serve built React frontend in non-Vercel production if present
+if (!process.env.VERCEL) {
+  const clientDist = path.resolve(__dirname, '../../client/dist');
+  if (fs.existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
+  }
+
+  ensureInitialized().then(() => {
+    app.listen(PORT, () => {
+      console.log(`[ALLIE] Server running on http://localhost:${PORT}`);
+    });
   });
 }
 
-Promise.all([connectDB(), initSupabaseDb()]).then(() => {
-  app.listen(PORT, () => {
-    console.log(`[ALLIE] Server running on http://localhost:${PORT}`);
-  });
-});
+export default app;
 

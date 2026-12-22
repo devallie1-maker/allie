@@ -32,7 +32,7 @@ export default function Navbar() {
         <Link to="/" className="brand">
           <img src="/allie-logo.png" alt="ALLIE Logo" className="brand-logo" />
           <div className="brand-name">
-            ALLIE<span>.scent</span>
+            ALLIE<span>.</span>
           </div>
         </Link>
 

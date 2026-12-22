@@ -181,7 +181,7 @@ export default function Home() {
   return (
     <>
       <SEO
-        title="ALLIE.scent — Studio Fragrances & Footwear"
+        title="ALLIE. — Studio Fragrances & Footwear"
         description="Crafted for aura. Explore ALLIE Capsule 001 studio fragrances and architectural footwear."
         canonicalPath="/"
       />
@@ -299,9 +299,8 @@ export default function Home() {
                         >
                           <div className="studio-tag-string" />
                           <div
-                            className={`studio-tag-card ${i === 0 ? 'dark' : ''} ${
-                              focusEdition === sz ? 'active' : ''
-                            }`}
+                            className={`studio-tag-card ${i === 0 ? 'dark' : ''} ${focusEdition === sz ? 'active' : ''
+                              }`}
                           >
                             <span
                               className="studio-tag-dot"
@@ -478,12 +477,12 @@ export default function Home() {
                           addToCart(
                             product,
                             product.sizes?.[1] ||
-                              product.sizes?.[0] ||
-                              (product.type === 'perfume'
-                                ? '100 ml'
-                                : product.type === 'apparel'
-                                  ? 'M'
-                                  : 'UK 8')
+                            product.sizes?.[0] ||
+                            (product.type === 'perfume'
+                              ? '100 ml'
+                              : product.type === 'apparel'
+                                ? 'M'
+                                : 'UK 8')
                           );
                         }}
                         aria-label={`Add ${product.name} to bag`}
