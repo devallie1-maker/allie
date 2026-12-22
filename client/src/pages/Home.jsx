@@ -191,9 +191,9 @@ export default function Home() {
         <section className="studio-stage" aria-label="Perfume Capsule Studio">
           <div className={`studio-header ${focusedPerfume ? 'dimmed' : ''}`}>
             <h1 className="studio-title">
-              Crafted for
+              Crafted by
               <br />
-              aura<span>.</span> with ALLIE
+              Allie<span>.</span>
             </h1>
 
             <div className="studio-meta">
