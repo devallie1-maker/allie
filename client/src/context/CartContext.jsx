@@ -59,6 +59,11 @@ export function CartProvider({ children }) {
     );
   };
 
+  const removeItem = (productId, size) => {
+    setItems((prev) => prev.filter((i) => !(i.productId === productId && i.size === size)));
+    showToast('Item removed from bag.');
+  };
+
   const clearCart = () => setItems([]);
 
   const count = items.reduce((sum, i) => sum + i.quantity, 0);
@@ -74,6 +79,7 @@ export function CartProvider({ children }) {
         setCartOpen,
         addToCart,
         updateQty,
+        removeItem,
         clearCart,
         toast,
         showToast,

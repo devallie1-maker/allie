@@ -1560,7 +1560,7 @@ export default function SuperAdmin() {
                   color: 'var(--green)',
                 }}
               >
-                <span>Total (incl. shipping ₹{selectedOrder.shippingFee || 0})</span>
+                <span>Total</span>
                 <span>₹{Number(selectedOrder.total).toLocaleString('en-IN')}</span>
               </div>
             </div>

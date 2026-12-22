@@ -83,8 +83,8 @@ export default function Checkout() {
     }));
   }, [user]);
 
-  const shippingFee = subtotal >= 5000 ? 0 : items.length ? 299 : 0;
-  const total = subtotal + shippingFee;
+  const shippingFee = 0;
+  const total = subtotal;
 
   const loadRazorpayScript = () =>
     new Promise((resolve) => {
@@ -170,6 +170,12 @@ export default function Checkout() {
             contact: form.customerPhone,
           },
           theme: { color: '#18ff6d' },
+        });
+        rzp.on('payment.failed', (resp) => {
+          const reason =
+            resp?.error?.description || resp?.error?.reason || 'Payment failed at gateway.';
+          setError(`Payment failed: ${reason}`);
+          showToast('Payment failed.');
         });
         rzp.open();
         setLoading(false);
@@ -439,10 +445,6 @@ export default function Checkout() {
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Subtotal</span>
                 <span>₹{subtotal.toLocaleString('en-IN')}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Orbital Shipping</span>
-                <span>{shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}</span>
               </div>
               <div
                 style={{

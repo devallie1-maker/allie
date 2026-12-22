@@ -44,11 +44,6 @@ function AppShell() {
   return (
     <>
       <ScrollToTop />
-      <div className="bg-orb orb-blue" />
-      <div className="bg-orb orb-green" />
-      <div className="bg-orb orb-purple" />
-      <div className="cursor-glow" ref={glowRef} />
-
       <Navbar />
 
       <Routes>

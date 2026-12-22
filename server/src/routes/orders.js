@@ -180,13 +180,18 @@ router.post('/', optionalAuth, async (req, res) => {
 
     const normalizedEmail = String(customerEmail).trim().toLowerCase();
     const subtotal = verifiedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-    const shippingFee = subtotal >= 5000 ? 0 : 299;
-    const total = subtotal + shippingFee;
+    const shippingFee = 0;
+    const total = subtotal;
     const orderNumber = `ALLIE-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
     let gatewayOrderId = '';
     let stripeUrl = '';
     const gatewayMode = paymentMethod;
+
+    const amountPaise = Math.round(total * 100);
+    if (amountPaise < 100) {
+      return res.status(400).json({ error: 'Order amount must be at least ₹1 (100 paise).' });
+    }
 
     if (paymentMethod === 'razorpay') {
       const rzp = getRazorpay();
@@ -197,12 +202,22 @@ router.post('/', optionalAuth, async (req, res) => {
           code: 'GATEWAY_NOT_CONFIGURED',
         });
       }
-      const rzpOrder = await rzp.orders.create({
-        amount: Math.round(total * 100),
-        currency: 'INR',
-        receipt: orderNumber,
-      });
-      gatewayOrderId = rzpOrder.id;
+      try {
+        const rzpOrder = await rzp.orders.create({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt: orderNumber,
+        });
+        gatewayOrderId = rzpOrder.id;
+      } catch (rzpErr) {
+        const status = rzpErr?.statusCode === 401 ? 401 : 500;
+        return res.status(status).json({
+          error:
+            rzpErr?.error?.description ||
+            rzpErr?.message ||
+            'Failed to create Razorpay order.',
+        });
+      }
     } else if (paymentMethod === 'stripe') {
       const stripe = getStripe();
       if (!stripe) {
@@ -350,6 +365,8 @@ router.post('/', optionalAuth, async (req, res) => {
       gateway: {
         mode: gatewayMode,
         gatewayOrderId,
+        amount: amountPaise,
+        currency: 'INR',
         razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
         stripeUrl,
       },
@@ -368,7 +385,16 @@ router.post('/verify-payment', async (req, res) => {
       razorpay_payment_id,
       razorpay_signature,
       stripe_session_id,
-    } = req.body;
+    } = req.body || {};
+
+    const hasRazorpayFields = Boolean(
+      razorpay_order_id && razorpay_payment_id && razorpay_signature
+    );
+    if (!orderNumber || (!hasRazorpayFields && !stripe_session_id)) {
+      return res.status(400).json({
+        error: 'Missing required payment verification fields.',
+      });
+    }
 
     let verified = false;
     let paymentId = '';

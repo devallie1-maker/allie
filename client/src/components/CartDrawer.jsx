@@ -1,13 +1,20 @@
 import { useNavigate } from 'react-router-dom';
+import { Trash2, ShoppingBag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function CartDrawer() {
-  const { items, subtotal, cartOpen, setCartOpen, updateQty } = useCart();
+  const { items, count, subtotal, cartOpen, setCartOpen, updateQty, removeItem } = useCart();
   const navigate = useNavigate();
 
   const handleCheckout = () => {
     setCartOpen(false);
     navigate('/checkout');
+  };
+
+  const handleExplore = () => {
+    setCartOpen(false);
+    navigate('/#shoes');
+    setTimeout(() => document.getElementById('shoes')?.scrollIntoView({ behavior: 'smooth' }), 150);
   };
 
   return (
@@ -18,7 +25,12 @@ export default function CartDrawer() {
       />
       <aside className={`cart ${cartOpen ? 'open' : ''}`} aria-label="Shopping Cart">
         <div className="cart-head">
-          <h2>Your ALLIE</h2>
+          <div>
+            <h2>Your Bag</h2>
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+              {count} {count === 1 ? 'item' : 'items'} selected
+            </div>
+          </div>
           <button className="close" onClick={() => setCartOpen(false)} aria-label="Close Cart">
             ×
           </button>
@@ -26,34 +38,80 @@ export default function CartDrawer() {
 
         <div className="cart-items">
           {items.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 20px', color: '#68716e', fontSize: 12 }}>
-              Your collection is empty.
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '60px 20px',
+                color: 'var(--muted)',
+                display: 'grid',
+                gap: 14,
+                justifyItems: 'center',
+              }}
+            >
+              <ShoppingBag size={32} style={{ opacity: 0.45 }} />
+              <div style={{ fontSize: 13 }}>Your bag is currently empty.</div>
+              <button type="button" className="btn" onClick={handleExplore}>
+                Browse Collection →
+              </button>
             </div>
           ) : (
             items.map((item) => (
               <div className="cart-item" key={`${item.productId}-${item.size}`}>
                 <img src={item.image} alt={item.name} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.productId, item.size)}
+                      aria-label={`Remove ${item.name}`}
+                      title="Remove item"
+                      style={{
+                        background: 'transparent',
+                        border: 0,
+                        color: 'var(--muted)',
+                        cursor: 'pointer',
+                        padding: 2,
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
                     Option: {item.size} · ₹{Number(item.price).toLocaleString('en-IN')}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                    <button
-                      className="size-chip"
-                      style={{ padding: '3px 10px' }}
-                      onClick={() => updateQty(item.productId, item.size, -1)}
-                    >
-                      -
-                    </button>
-                    <span style={{ fontSize: 12, fontWeight: 700 }}>{item.quantity}</span>
-                    <button
-                      className="size-chip"
-                      style={{ padding: '3px 10px' }}
-                      onClick={() => updateQty(item.productId, item.size, 1)}
-                    >
-                      +
-                    </button>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginTop: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <button
+                        className="size-chip"
+                        style={{ padding: '4px 10px' }}
+                        onClick={() => updateQty(item.productId, item.size, -1)}
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+                      <span style={{ fontSize: 12, fontWeight: 700, minWidth: 16, textAlign: 'center' }}>
+                        {item.quantity}
+                      </span>
+                      <button
+                        className="size-chip"
+                        style={{ padding: '4px 10px' }}
+                        onClick={() => updateQty(item.productId, item.size, 1)}
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <strong style={{ fontSize: 13, color: 'var(--green)' }}>
+                      ₹{(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -64,7 +122,7 @@ export default function CartDrawer() {
         <div className="cart-bottom">
           <div className="total">
             <span>TOTAL</span>
-            <strong>₹{subtotal.toLocaleString('en-IN')}</strong>
+            <strong style={{ color: 'var(--green)' }}>₹{subtotal.toLocaleString('en-IN')}</strong>
           </div>
           <button
             className="btn btn-primary"
@@ -79,4 +137,3 @@ export default function CartDrawer() {
     </>
   );
 }
-

@@ -1,33 +1,98 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import ProductModal from '../components/ProductModal';
 import SEO from '../components/SEO';
 
 const FILTERS = [
-  { key: 'all', label: 'All' },
+  { key: 'perfume', label: 'Perfume' },
+  { key: 'all', label: 'All Objects' },
   { key: 'shoes', label: 'Low & Architectural' },
   { key: 'runners', label: 'Runners' },
   { key: 'high-tops', label: 'High-Tops' },
   { key: 'boots', label: 'Monolith Boots' },
-  { key: 'perfume', label: 'Perfume' },
   { key: 'apparel', label: 'T-Shirts' },
 ];
 
-const HERO_SLIDE_COUNT = 5;
+const FALLBACK_PERFUMES = [
+  {
+    _id: 'prod-mystery-eau-de-parfum',
+    name: 'Mystery Eau de Parfum',
+    slug: 'mystery-eau-de-parfum',
+    category: 'OBSIDIAN AMBER',
+    type: 'perfume',
+    price: 3000,
+    description: 'Smoked bergamot, obsidian amber, and cold cedarwood in a weighted 100 ml flacon.',
+    lore: 'Top: Smoked Bergamot · Heart: Black Iris & Vetiver · Base: Obsidian Amber & Cedar.',
+    image: '/allie-mystery-perfume.jpeg',
+    gallery: ['/allie-mystery-perfume.jpeg', '/allie-mystery-perfume-orbit.jpeg'],
+    sizes: ['50 ml', '100 ml'],
+  },
+  {
+    _id: 'prod-orbit-extrait',
+    name: 'Orbit Edition',
+    slug: 'orbit-edition',
+    category: 'SOLAR MUSK',
+    type: 'perfume',
+    price: 3600,
+    description: 'Mineral aldehydes, white iris, and warm skin musk engineered for quiet projection.',
+    lore: 'Top: Mineral Aldehydes · Heart: White Iris · Base: Solar Musk & Ambroxan.',
+    image: '/allie-mystery-perfume-orbit.jpeg',
+    gallery: ['/allie-mystery-perfume-orbit.jpeg', '/allie-mystery-perfume.jpeg'],
+    sizes: ['50 ml', '100 ml'],
+  },
+  {
+    _id: 'prod-nocturne-oud',
+    name: 'Nocturne Extrait',
+    slug: 'nocturne-extrait',
+    category: 'DARK VETIVER',
+    type: 'perfume',
+    price: 4200,
+    description: 'Black cardamom, charred vetiver, and dry saffron distilled at 28% concentration.',
+    lore: 'Top: Black Cardamom · Heart: Saffron & Incense · Base: Charred Vetiver & Oud.',
+    image:
+      'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1000&q=90',
+    gallery: [
+      'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1000&q=90',
+    ],
+    sizes: ['50 ml', '100 ml'],
+  },
+  {
+    _id: 'prod-solaris-elixir',
+    name: 'Studio Reserve 04',
+    slug: 'studio-reserve-04',
+    category: 'WARM SANDALWOOD',
+    type: 'perfume',
+    price: 3800,
+    description: 'Crushed fig leaf, white tea, and creamy Mysore sandalwood for effortless daily wear.',
+    lore: 'Top: Fig Leaf & Mandarin · Heart: White Tea · Base: Creamy Sandalwood & Cashmeran.',
+    image:
+      'https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=1000&q=90',
+    gallery: [
+      'https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=1000&q=90',
+    ],
+    sizes: ['50 ml', '100 ml'],
+  },
+];
 
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [config, setConfig] = useState(null);
-  const [activeFilter, setActiveFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = useState('perfume');
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('featured');
   const [selectedProduct, setSelectedProduct] = useState(null);
+
+  // Studio Rail & Focus Inspection state
+  const railRef = useRef(null);
+  const [focusedPerfume, setFocusedPerfume] = useState(null);
+  const [focusView, setFocusView] = useState('notes'); // 'notes' | 'story'
+  const [focusEdition, setFocusEdition] = useState('100 ml');
+
   const [email, setEmail] = useState('');
   const [subMsg, setSubMsg] = useState('');
-  const [activeHeroSlide, setActiveHeroSlide] = useState(0);
-  const [isHeroPaused, setIsHeroPaused] = useState(false);
   const { addToCart, showToast } = useCart();
 
   useEffect(() => {
@@ -36,78 +101,54 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (isHeroPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return undefined;
-    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setFocusedPerfume(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-    const timer = window.setInterval(() => {
-      setActiveHeroSlide((current) => (current + 1) % HERO_SLIDE_COUNT);
-    }, 5500);
+  const perfumeList = products.filter((p) => p.type === 'perfume');
+  const studioPerfumes = perfumeList.length >= 4 ? perfumeList : FALLBACK_PERFUMES;
 
-    return () => window.clearInterval(timer);
-  }, [isHeroPaused]);
+  const scrollRailBy = (dir) => {
+    const el = railRef.current;
+    if (!el) return;
+    const step = Math.max(260, el.clientWidth * 0.72);
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
 
-  const filtered = products.filter((p) => {
-    const matchesType = activeFilter === 'all' || p.type === activeFilter;
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      p.name.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      (p.category || '').toLowerCase().includes(q);
-    return matchesType && matchesSearch;
-  });
+  const openFocus = (item) => {
+    setFocusedPerfume(item);
+    setFocusView('notes');
+    setFocusEdition(item.sizes?.[1] || item.sizes?.[0] || '100 ml');
+  };
 
-  const heroProduct = products[0];
-  const activeCollection = FILTERS.find((filter) => filter.key === activeFilter);
-  const collectionTitle = activeFilter === 'all' ? 'OFF-WORLD' : activeCollection.label;
+  const filtered = products
+    .filter((p) => {
+      const matchesType = activeFilter === 'all' || p.type === activeFilter;
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q);
+      return matchesType && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'price-asc') return Number(a.price) - Number(b.price);
+      if (sortBy === 'price-desc') return Number(b.price) - Number(a.price);
+      return 0;
+    });
+
+  const activeCollection = FILTERS.find((filter) => filter.key === activeFilter) || FILTERS[0];
+  const collectionTitle = activeFilter === 'all' ? 'ALL OBJECTS' : activeCollection.label.toUpperCase();
   const collectionDescription =
     activeFilter === 'perfume'
-      ? 'Discover ALLIE fragrances, crafted to leave an unmistakable signal.'
+      ? 'Signature ALLIE fragrances distilled for quiet presence and lasting projection.'
       : activeFilter === 'apparel'
-        ? 'Wear the ALLIE signal with apparel built around the brand.'
-        : 'Extraterrestrial silhouettes. Bioluminescent contrast. ALLIE footwear is engineered for gravity-defying presence before you take the first step.';
-  const heroSlides = [
-    {
-      type: 'footwear',
-      image:
-        heroProduct?.image ||
-        'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=90',
-      alt: heroProduct?.name || 'ALLIE footwear',
-      category: heroProduct?.category || 'ALLIE / FOOTWEAR',
-      title: heroProduct?.name || 'NOCTIS / 01',
-      product: heroProduct,
-    },
-    {
-      type: 'campaign-footwear',
-      image: '/allie-shoes-verdant.jpeg',
-      alt: 'ALLIE green and black high-top shoes',
-      category: 'ALLIE / FOOTWEAR',
-      title: 'VERDANT / HIGH-TOP',
-    },
-    {
-      type: 'campaign-footwear',
-      image: '/allie-shoes-cyan.jpeg',
-      alt: 'ALLIE blue and white high-top shoes',
-      category: 'ALLIE / FOOTWEAR',
-      title: 'CYAN / HIGH-TOP',
-    },
-    {
-      type: 'fragrance',
-      image: '/allie-mystery-perfume.jpeg',
-      alt: 'ALLIE Mystery Eau de Parfum',
-      category: 'ALLIE / FRAGRANCE',
-      title: 'MYSTERY / EAU DE PARFUM',
-    },
-    {
-      type: 'fragrance',
-      image: '/allie-mystery-perfume-orbit.jpeg',
-      alt: 'ALLIE Mystery Eau de Parfum, orbit edition',
-      category: 'ALLIE / FRAGRANCE',
-      title: 'MYSTERY / ORBIT EDITION',
-    },
-  ];
-  const currentHeroSlide = heroSlides[activeHeroSlide];
+        ? 'Wear the ALLIE signal with architectural everyday garments.'
+        : 'Sculpted silhouettes, zero-gravity soles, and quiet luxury objects.';
 
   const handleSubscribe = async (e) => {
     e.preventDefault();
@@ -118,144 +159,205 @@ export default function Home() {
       });
       setSubMsg(res.message || 'Signal confirmed.');
       setEmail('');
-      showToast('Welcome to the ALLIE Signal.');
+      showToast('Subscribed to ALLIE drops.');
     } catch (err) {
       setSubMsg(err.message);
     }
   };
 
   const marqueeItems = config?.marqueeItems || [
-    'ALLIE ✦',
-    'BEYOND ORDINARY',
-    'EXTRATERRESTRIAL FOOTWEAR',
-    'SECTOR 09 ARCHIVE',
-    'LIMITED OBJECTS',
+    'ALLIE.SCENT',
+    'STUDIO FRAGRANCE',
+    'CAPSULE 001',
+    'OBSIDIAN AMBER',
+    'SOLAR MUSK',
+    'DARK VETIVER',
   ];
+
+  const backdropPerfumes = focusedPerfume
+    ? studioPerfumes.filter((p) => p._id !== focusedPerfume._id).slice(0, 3)
+    : [];
 
   return (
     <>
       <SEO
-        title="ALLIE — Beyond Ordinary | Alien-Engineered Luxury Footwear"
-        description="ALLIE — An extraterrestrial luxury footwear house. Sculpted silhouettes, zero-gravity soles, and dark architecture."
+        title="ALLIE.scent — Studio Fragrances & Footwear"
+        description="Crafted for aura. Explore ALLIE Capsule 001 studio fragrances and architectural footwear."
         canonicalPath="/"
-        jsonLd={{
-          '@context': 'https://schema.org',
-          '@type': 'Organization',
-          name: 'ALLIE Footwear',
-          url: window.location.origin,
-          description: 'Alien-engineered luxury footwear house.',
-        }}
       />
 
       <main>
-        {/* HERO */}
-        <section className="hero">
-          <div className="hero-left">
-            <h1>
-              {(config?.heroTitle || 'ALLIE').replace(/RORA/gi, 'ALLIE')}
-              <small>{(config?.heroSubtitle || 'BEYOND ORDINARY').replace(/RORA/gi, 'ALLIE')}</small>
+        {/* STUDIO PERFUME STAGE (REFERENCE VIDEO UI) */}
+        <section className="studio-stage" aria-label="Perfume Capsule Studio">
+          <div className={`studio-header ${focusedPerfume ? 'dimmed' : ''}`}>
+            <h1 className="studio-title">
+              Crafted for
+              <br />
+              aura<span>.</span>
             </h1>
 
-            <p className="hero-description">
-              {config?.heroDescription ||
-                "An alien-engineered footwear house built for people who don't need Earth's permission to stand apart. Discover sculpted silhouettes built around identity."}
-            </p>
-
-            <div className="hero-buttons">
-              <a href="#shoes" className="btn btn-primary">
-                Explore Collection →
-              </a>
-              <Link to="/about" className="btn">
-                Enter The ALLIE World
-              </Link>
+            <div className="studio-meta">
+              <div className="studio-eyebrow">CAPSULE 001 / ALLIE SCENT</div>
+              <p>
+                Signature scents.
+                <br />A quiet state of mind.
+              </p>
+              <small>
+                {String(studioPerfumes.length).padStart(2, '0')} OBJECTS • 01 OLFACTIVE STUDIO
+              </small>
             </div>
           </div>
 
-          <div
-            className="hero-card-wrap"
-            onMouseEnter={() => setIsHeroPaused(true)}
-            onMouseLeave={() => setIsHeroPaused(false)}
-            onFocus={() => setIsHeroPaused(true)}
-            onBlur={() => setIsHeroPaused(false)}
-          >
-            <div
-              className="hero-card"
-              style={{ cursor: currentHeroSlide.product ? 'pointer' : 'default' }}
-              onClick={() =>
-                currentHeroSlide.product && setSelectedProduct(currentHeroSlide.product)
-              }
-            >
-              <img
-                key={currentHeroSlide.image}
-                className={`hero-slide-image ${
-                  currentHeroSlide.type === 'footwear'
-                    ? 'hero-shoe'
-                    : currentHeroSlide.type === 'campaign-footwear'
-                      ? 'hero-campaign-shoe'
-                      : 'hero-perfume'
-                }`}
-                src={currentHeroSlide.image}
-                alt={currentHeroSlide.alt}
-              />
+          {!focusedPerfume ? (
+            <div className="studio-rail-wrap">
+              <div className="studio-rail-line" />
 
-              <div className="hero-carousel-controls" aria-label="Featured product controls">
-                <span className="hero-carousel-count">
-                  {String(activeHeroSlide + 1).padStart(2, '0')} /{' '}
-                  {String(heroSlides.length).padStart(2, '0')}
-                </span>
+              <button
+                type="button"
+                className="studio-rail-arrow left"
+                aria-label="Scroll fragrances left"
+                onClick={() => scrollRailBy(-1)}
+              >
+                <ChevronLeft size={18} />
+              </button>
+
+              <button
+                type="button"
+                className="studio-rail-arrow right"
+                aria-label="Scroll fragrances right"
+                onClick={() => scrollRailBy(1)}
+              >
+                <ChevronRight size={18} />
+              </button>
+
+              <div className="studio-rail-grid" ref={railRef}>
+                {studioPerfumes.map((item, idx) => (
+                  <article
+                    key={item._id}
+                    className="studio-card"
+                    onClick={() => openFocus(item)}
+                  >
+                    <div className="studio-hook" />
+                    <div className="studio-bottle-frame">
+                      <img src={item.image} alt={item.name} />
+                    </div>
+                    <div className="studio-card-meta">
+                      <div className="studio-card-index">
+                        {String(idx + 1).padStart(2, '0')}
+                      </div>
+                      <h2 className="studio-card-title">{item.name}</h2>
+                      <div className="studio-card-sub">
+                        <span>{item.category}</span>
+                        <span>₹{Number(item.price).toLocaleString('en-IN')}</span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="studio-focus-stage">
+              <div style={{ position: 'absolute', top: 0, right: 0, zIndex: 20 }}>
                 <button
                   type="button"
-                  className="hero-carousel-arrow"
-                  aria-label="Previous featured product"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setActiveHeroSlide((activeHeroSlide + heroSlides.length - 1) % heroSlides.length);
-                  }}
+                  className="btn"
+                  onClick={() => setFocusedPerfume(null)}
+                  style={{ minHeight: 38, padding: '0 14px', fontSize: 11, letterSpacing: '0.12em' }}
                 >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="hero-carousel-arrow"
-                  aria-label="Next featured product"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setActiveHeroSlide((activeHeroSlide + 1) % heroSlides.length);
-                  }}
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
+                  CLOSE <X size={14} />
                 </button>
               </div>
 
-              <div className="hero-carousel-dots" role="group" aria-label="Choose a featured product">
-                {heroSlides.map((slide, index) => (
-                  <button
-                    key={slide.image}
-                    type="button"
-                    className={index === activeHeroSlide ? 'active' : ''}
-                    aria-label={`Show ${slide.title}`}
-                    aria-pressed={index === activeHeroSlide}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setActiveHeroSlide(index);
-                    }}
-                  />
+              <div className="studio-focus-backdrop" aria-hidden="true">
+                {backdropPerfumes.map((p) => (
+                  <img key={p._id} src={p.image} alt="" />
                 ))}
               </div>
 
-              <div className="hero-card-info">
-                <div>
-                  <small>{currentHeroSlide.category}</small>
-                  <h3>{currentHeroSlide.title}</h3>
-                </div>
-                {currentHeroSlide.product && (
-                  <div className="price">
-                    ₹{Number(currentHeroSlide.product.price).toLocaleString('en-IN')}
+              <div className="studio-focus-center">
+                <div style={{ position: 'relative' }}>
+                  <div className="studio-focus-bottle">
+                    <img
+                      src={
+                        focusView === 'story' && focusedPerfume.gallery?.[1]
+                          ? focusedPerfume.gallery[1]
+                          : focusedPerfume.image
+                      }
+                      alt={focusedPerfume.name}
+                    />
                   </div>
-                )}
+
+                  {/* Hanging Tag Cards (matching reference.mp4 00:05-00:09) */}
+                  <div className="studio-tags">
+                    {(focusedPerfume.sizes?.length ? focusedPerfume.sizes.slice(0, 2) : ['50 ml', '100 ml']).map(
+                      (sz, i) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          className="studio-tag-wrap"
+                          onClick={() => setFocusEdition(sz)}
+                        >
+                          <div className="studio-tag-string" />
+                          <div
+                            className={`studio-tag-card ${i === 0 ? 'dark' : ''} ${
+                              focusEdition === sz ? 'active' : ''
+                            }`}
+                          >
+                            <span
+                              className="studio-tag-dot"
+                              style={{ background: i === 0 ? '#141414' : '#e6e1d5' }}
+                            />
+                            <span className="studio-tag-label">{sz}</span>
+                          </div>
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+
+                <h2 className="studio-focus-title">{focusedPerfume.name}</h2>
+                <p className="studio-focus-sub">
+                  {focusView === 'notes'
+                    ? focusedPerfume.lore || focusedPerfume.description
+                    : focusedPerfume.description}
+                </p>
+
+                <div className="studio-seg-toggle">
+                  <button
+                    type="button"
+                    className={`studio-seg-btn ${focusView === 'notes' ? 'active' : ''}`}
+                    onClick={() => setFocusView('notes')}
+                  >
+                    Notes
+                  </button>
+                  <button
+                    type="button"
+                    className={`studio-seg-btn ${focusView === 'story' ? 'active' : ''}`}
+                    onClick={() => setFocusView('story')}
+                  >
+                    Edition
+                  </button>
+                </div>
+
+                <div className="studio-focus-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setSelectedProduct(focusedPerfume)}
+                  >
+                    Explore this scent
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => addToCart(focusedPerfume, focusEdition)}
+                  >
+                    Add to Bag · ₹{Number(focusedPerfume.price).toLocaleString('en-IN')}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </section>
 
         {/* MARQUEE */}
@@ -269,13 +371,11 @@ export default function Home() {
           </div>
         </div>
 
-        {/* FOOTWEAR COLLECTION */}
+        {/* FULL COLLECTION */}
         <section className="section" id="shoes">
           <div className="section-head">
             <div>
-              <div className="section-label">
-                {activeFilter === 'all' ? '01 / XENO-FOOTWEAR' : `ALLIE / ${activeCollection.label}`}
-              </div>
+              <div className="section-label">01 / STUDIO ARCHIVE</div>
               <h2 className="section-title">
                 {collectionTitle} <span>/ 01</span>
               </h2>
@@ -295,170 +395,250 @@ export default function Home() {
             ))}
           </div>
 
-          <input
-            id="search"
-            type="search"
-            className="search-input"
-            placeholder="Search ALLIE objects..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <div className="shop-toolbar">
+            <input
+              id="search"
+              type="search"
+              className="search-input"
+              placeholder="Search ALLIE scents, footwear, or apparel..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select
+              className="sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort products"
+            >
+              <option value="featured">Sort: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+            </select>
+            <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+              {filtered.length} {filtered.length === 1 ? 'object' : 'objects'}
+            </span>
+          </div>
 
-          <div className="products">
-            {filtered.map((product) => (
-              <article
-                className="product"
-                key={product._id}
-                onClick={() => setSelectedProduct(product)}
+          {filtered.length === 0 ? (
+            <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px' }}>
+              <p style={{ color: 'var(--muted)', marginBottom: 16 }}>
+                No ALLIE items matched your current search or category filter.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setActiveFilter('perfume');
+                  setSearch('');
+                  setSortBy('featured');
+                }}
               >
-                <div className="product-image">
-                  {product.badge && (
-                    <div className={`product-badge ${product.badgeColor || 'green'}`}>
-                      {product.badge}
-                    </div>
-                  )}
-                  <button
-                    className="quick"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedProduct(product);
-                    }}
-                    aria-label={`Quick view ${product.name}`}
-                  >
-                    ↗
-                  </button>
-                  <img src={product.image} alt={product.name} loading="lazy" />
-                </div>
-
-                <div className="product-info">
-                  <div className="product-category">{product.category}</div>
-                  <h3 className="product-name">{product.name}</h3>
-                  <p className="product-desc">{product.description}</p>
-                  <div className="product-bottom">
-                    <span className="product-price">
-                      ₹{Number(product.price).toLocaleString('en-IN')}
-                    </span>
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="products">
+              {filtered.map((product) => (
+                <article
+                  className="product"
+                  key={product._id}
+                  onClick={() => setSelectedProduct(product)}
+                >
+                  <div className="product-image">
+                    {product.badge && (
+                      <div className={`product-badge ${product.badgeColor || 'green'}`}>
+                        {product.badge}
+                      </div>
+                    )}
                     <button
-                      className="add-btn"
+                      className="quick"
                       onClick={(e) => {
                         e.stopPropagation();
-                        addToCart(
-                          product,
-                          product.sizes?.[1] ||
-                            product.sizes?.[0] ||
-                            (product.type === 'perfume'
-                              ? '100 ml'
-                              : product.type === 'apparel'
-                                ? 'M'
-                                : 'UK 8')
-                        );
+                        setSelectedProduct(product);
                       }}
-                      aria-label={`Add ${product.name} to cart`}
+                      aria-label={`Quick view ${product.name}`}
                     >
-                      +
+                      ↗
                     </button>
+                    <img src={product.image} alt={product.name} loading="lazy" />
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          {filtered.length === 0 && (
-            <p className="collection-empty">No products in this collection yet.</p>
+
+                  <div className="product-info">
+                    <div className="product-category">{product.category}</div>
+                    <h3 className="product-name">{product.name}</h3>
+                    <p className="product-desc">{product.description}</p>
+                    <div className="product-bottom">
+                      <span className="product-price">
+                        ₹{Number(product.price).toLocaleString('en-IN')}
+                      </span>
+                      <button
+                        className="add-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToCart(
+                            product,
+                            product.sizes?.[1] ||
+                              product.sizes?.[0] ||
+                              (product.type === 'perfume'
+                                ? '100 ml'
+                                : product.type === 'apparel'
+                                  ? 'M'
+                                  : 'UK 8')
+                          );
+                        }}
+                        aria-label={`Add ${product.name} to bag`}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
         </section>
 
-        {/* FEATURED STORY */}
-        <section className="section" id="story">
-          <div className="featured">
-            <div className="featured-content">
-              <div className="section-label">THE ALLIE CODE</div>
-              <h2>
-                NOT MADE
-                <br />
-                <span>TO BLEND.</span>
+        {/* COMING SOON: FOOTWEAR & T-SHIRTS */}
+        <section className="section" aria-label="Upcoming Capsules">
+          <div className="section-head">
+            <div>
+              <div className="section-label">02 / UPCOMING RELEASES</div>
+              <h2 className="section-title">
+                NEXT IN STUDIO <span>/ SOON</span>
               </h2>
+            </div>
+            <p className="section-description">
+              Capsule 001 focuses on ALLIE Fragrances. Architectural Footwear and Heavyweight
+              T-Shirts arrive next.
+            </p>
+          </div>
+
+          <div className="coming-soon-grid">
+            <article className="coming-soon-card">
+              <div className="coming-soon-copy">
+                <div>
+                  <span className="coming-soon-pill">● Coming Soon · Capsule 002</span>
+                  <h3
+                    style={{
+                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontSize: 28,
+                      marginTop: 14,
+                      marginBottom: 8,
+                    }}
+                  >
+                    ALLIE Footwear
+                  </h3>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}>
+                    Sculpted high-tops, monolithic boots, and zero-gravity runners engineered in
+                    obsidian, verdant green, and gold.
+                  </p>
+                </div>
+                <a href="#newsletter-signup" className="btn" style={{ width: 'fit-content' }}>
+                  Notify Me on Drop →
+                </a>
+              </div>
+              <div className="coming-soon-media">
+                <img src="/allie-shoes-verdant.jpeg" alt="ALLIE Footwear Coming Soon" />
+              </div>
+            </article>
+
+            <article className="coming-soon-card">
+              <div className="coming-soon-copy">
+                <div>
+                  <span className="coming-soon-pill">● Coming Soon · Capsule 003</span>
+                  <h3
+                    style={{
+                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontSize: 28,
+                      marginTop: 14,
+                      marginBottom: 8,
+                    }}
+                  >
+                    T-Shirts &amp; Apparel
+                  </h3>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}>
+                    420 GSM studio-washed tees, boxy off-duty hoodies, and minimal embroidered
+                    everyday garments.
+                  </p>
+                </div>
+                <a href="#newsletter-signup" className="btn" style={{ width: 'fit-content' }}>
+                  Notify Me on Drop →
+                </a>
+              </div>
+              <div className="coming-soon-media">
+                <img
+                  src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=90"
+                  alt="ALLIE T-Shirts & Apparel Coming Soon"
+                />
+              </div>
+            </article>
+          </div>
+        </section>
+
+        {/* FEATURED STORY */}
+        <section className="section">
+          <div className="featured">
+            <div>
+              <div className="section-label">CAPSULE 001 / OLFACTIVE & FORM</div>
+              <h2>Quiet precision in every bottle.</h2>
               <p>
-                ALLIE exists somewhere between fashion, extraterrestrial architecture, and mystery.
-                Every footwear object is engineered to create a reaction before it creates an
-                explanation.
+                Every ALLIE fragrance is compounded in small studio batches using smoked resins,
+                mineral aldehydes, and warm woods — housed alongside our architectural footwear
+                archive.
               </p>
               <Link to="/about" className="btn btn-primary">
-                Discover ALLIE →
+                Read the Story →
               </Link>
             </div>
-
-            <div className="featured-visual">
-              <div className="floating-ring" />
-              <img src="/allie-logo.png" alt="ALLIE Alien Emblem" className="floating-alien-core" />
+            <div className="featured-media">
+              <img src="/allie-mystery-perfume.jpeg" alt="ALLIE Mystery Eau de Parfum" />
             </div>
           </div>
         </section>
 
         {/* VALUES */}
         <section className="section">
-          <div className="section-head">
-            <div>
-              <div className="section-label">WHY ALLIE</div>
-              <h2 className="section-title">
-                THE <span>CODE.</span>
-              </h2>
-            </div>
-          </div>
-
           <div className="values">
-            <div className="value">
-              <div className="value-icon">◇</div>
-              <h3>Designed Rare</h3>
-              <p>
-                Footwear presented like collectible extraterrestrial artifacts rather than ordinary
-                sneakers.
-              </p>
+            <div className="value-card">
+              <small>01 / EXTRACTION</small>
+              <h3>High Concentration</h3>
+              <p>22%–28% parfum oils engineered for clean 10-hour skin projection.</p>
             </div>
-            <div className="value">
-              <div className="value-icon">◌</div>
-              <h3>Glass Identity</h3>
-              <p>
-                A transparent visual language inspired by orbital technology and modern dark
-                architecture.
-              </p>
+            <div className="value-card">
+              <small>02 / ARCHITECTURE</small>
+              <h3>Studio Vessels</h3>
+              <p>Weighted matte glass flacons and sculpted footwear silhouettes.</p>
             </div>
-            <div className="value">
-              <div className="value-icon">∞</div>
-              <h3>No Ordinary</h3>
-              <p>
-                Minimal forms, mysterious codenames, and unexpected proportions create the ALLIE
-                identity.
-              </p>
+            <div className="value-card">
+              <small>03 / DISPATCH</small>
+              <h3>Verified Checkout</h3>
+              <p>Direct Razorpay & Stripe gateway verification with live order tracking.</p>
             </div>
-            <div className="value">
-              <div className="value-icon">✦</div>
-              <h3>Limited Energy</h3>
-              <p>
-                Numbered drops and archival editions make every release feel intentional and
-                unrepeatable.
-              </p>
+            <div className="value-card">
+              <small>04 / EDITION</small>
+              <h3>Small-Batch Drops</h3>
+              <p>Numbered studio releases with transparent stock and instant profile sync.</p>
             </div>
           </div>
         </section>
 
         {/* NEWSLETTER */}
-        <section className="newsletter">
+        <section className="section" id="newsletter-signup">
           <div className="newsletter-box">
-            <div className="section-label">ALLIE SIGNAL</div>
-            <h2>ENTER THE UNKNOWN.</h2>
-            <p>
-              Join the private ALLIE signal for upcoming Sector 09 drops, hidden releases, and
-              objects that never stay available for long.
-            </p>
+            <div className="section-label">STAY UPDATED</div>
+            <h2>Get Early Access.</h2>
+            <p>Be the first to know about new perfumes, footwear, and t-shirts.</p>
             <form className="newsletter-form" onSubmit={handleSubscribe}>
               <input
                 type="email"
                 required
-                placeholder="your@email.com"
+                placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <button type="submit">JOIN ALLIE</button>
+              <button className="btn btn-primary" type="submit">
+                Subscribe →
+              </button>
             </form>
             {subMsg && (
               <p style={{ color: 'var(--green)', marginTop: 14, fontSize: 13 }}>{subMsg}</p>
@@ -471,4 +651,3 @@ export default function Home() {
     </>
   );
 }
-
