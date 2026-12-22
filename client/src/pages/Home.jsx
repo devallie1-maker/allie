@@ -193,7 +193,7 @@ export default function Home() {
             <h1 className="studio-title">
               Crafted by
               <br />
-              Allie<span>.</span>
+              allie<span>.</span>
             </h1>
 
             <div className="studio-meta">
