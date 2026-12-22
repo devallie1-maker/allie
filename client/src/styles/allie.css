@@ -391,7 +391,8 @@ a {
 .prelaunch-locked .studio-bottle-frame img,
 .prelaunch-locked .product-image img,
 .prelaunch-locked .featured-media img,
-.prelaunch-locked .coming-soon-media img {
+.prelaunch-locked .coming-soon-media img,
+.prelaunch-locked .category-showcase-media img {
   filter: blur(22px) brightness(0.88) scale(1.08);
   user-select: none;
   pointer-events: none;
@@ -401,9 +402,58 @@ a {
 .prelaunch-locked .studio-card-sub,
 .prelaunch-locked .product-name,
 .prelaunch-locked .product-desc,
-.prelaunch-locked .product-price {
+.prelaunch-locked .product-price,
+.prelaunch-locked .category-showcase-blur {
   filter: blur(6px);
   user-select: none;
+}
+
+.category-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.category-showcase-card {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 320px;
+  box-shadow: 0 18px 42px rgba(20, 20, 20, 0.05);
+  cursor: pointer;
+  scroll-margin-top: 96px;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.category-showcase-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(20, 20, 20, 0.22);
+  box-shadow: 0 24px 54px rgba(20, 20, 20, 0.09);
+}
+
+.category-showcase-copy {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.category-showcase-media {
+  position: relative;
+  overflow: hidden;
+  background: #e9e7e0;
+}
+
+.category-showcase-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .suspense-veil {
@@ -1715,7 +1765,12 @@ footer {
 
 @media (max-width: 900px) {
   .navbar {
+    height: 66px;
+    padding: 0 16px;
     grid-template-columns: auto 1fr;
+  }
+  .mobile-nav-drawer {
+    top: 66px;
   }
   .nav-center-tagline,
   .nav-links {
@@ -1727,13 +1782,22 @@ footer {
   .featured,
   .coming-soon-grid,
   .coming-soon-card,
+  .category-showcase-grid,
+  .category-showcase-card,
   .modal-content,
   .products,
   .values {
     grid-template-columns: 1fr;
   }
+  .category-showcase-media {
+    order: -1;
+    min-height: 220px;
+  }
   .featured {
-    padding: 28px 20px;
+    padding: 26px 20px;
+  }
+  .featured-media img {
+    height: 280px;
   }
   .footer-right {
     align-items: flex-start;
@@ -1741,19 +1805,28 @@ footer {
 }
 
 @media (max-width: 640px) {
+  .brand-logo {
+    height: 26px;
+  }
+  .brand-name {
+    font-size: 18px;
+  }
   .studio-stage {
-    padding: 24px 16px 36px;
+    padding: 22px 16px 34px;
+  }
+  .studio-title {
+    font-size: clamp(40px, 11vw, 56px);
   }
   .studio-rail-grid {
-    padding: 12px 12vw 20px;
+    padding: 12px 10vw 20px;
     gap: 16px;
   }
   .studio-card {
-    flex: 0 0 74vw;
-    min-width: 74vw;
+    flex: 0 0 76vw;
+    min-width: 76vw;
   }
   .studio-rail-arrow {
-    top: 155px;
+    top: 145px;
     width: 34px;
     height: 34px;
   }
@@ -1770,7 +1843,11 @@ footer {
     width: 100%;
   }
   .launch-banner {
-    padding: 14px 16px;
+    padding: 18px 16px;
+    gap: 16px;
+  }
+  .launch-sub {
+    font-size: 17px;
   }
   .launch-timer {
     width: 100%;
@@ -1778,14 +1855,57 @@ footer {
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
   }
+  .launch-timer .btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 46px !important;
+    margin-top: 4px;
+  }
   .launch-unit {
     min-width: 0;
-    padding: 8px 6px;
+    padding: 10px 4px;
   }
+  .launch-unit strong {
+    font-size: 22px;
+  }
+  .section {
+    padding: 40px 16px;
+  }
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+  .filter {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .search-input,
+  .sort-select {
+    width: 100%;
+    min-width: 0;
+  }
+  .product-image {
+    height: 280px;
+  }
+  .category-showcase-copy,
   .coming-soon-copy {
-    padding: 22px;
+    padding: 22px 20px;
   }
+  .category-showcase-media,
   .coming-soon-media {
-    min-height: 220px;
+    min-height: 210px;
+  }
+  .newsletter-box {
+    padding: 32px 18px;
+  }
+  .newsletter-form input,
+  .newsletter-form .btn {
+    width: 100%;
   }
 }

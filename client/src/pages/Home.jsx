@@ -596,80 +596,106 @@ export default function Home() {
           )}
         </section>
 
-        {/* COMING SOON: FOOTWEAR & T-SHIRTS */}
-        <section className="section" aria-label="Upcoming Capsules">
+        {/* CATEGORY SHOWCASE: ATTAR, SCENT, SHOE, T-SHIRT */}
+        <section className="section" aria-label="ALLIE Categories">
           <div className="section-head">
             <div>
-              <div className="section-label">02 / UPCOMING RELEASES</div>
+              <div className="section-label">02 / ALLIE DEPARTMENTS</div>
               <h2 className="section-title">
-                NEXT IN STUDIO <span>/ SOON</span>
+                ATTAR · SCENT · SHOE · T-SHIRT
               </h2>
             </div>
             <p className="section-description">
-              Capsule 001 focuses on ALLIE Fragrances. Architectural Footwear and Heavyweight
-              T-Shirts arrive next.
+              Four signature divisions launching January 1st. Tap any division to get notified
+              first.
             </p>
           </div>
 
-          <div className="coming-soon-grid">
-            <article className="coming-soon-card">
-              <div className="coming-soon-copy">
-                <div>
-                  <span className="coming-soon-pill">● Coming Soon · Capsule 002</span>
-                  <h3
-                    style={{
-                      fontFamily: 'Space Grotesk, sans-serif',
-                      fontSize: 28,
-                      marginTop: 14,
-                      marginBottom: 8,
-                    }}
-                  >
-                    ALLIE Footwear
-                  </h3>
-                  <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}>
-                    Sculpted high-tops, monolithic boots, and zero-gravity runners engineered in
-                    obsidian, verdant green, and gold.
-                  </p>
+          <div className="category-showcase-grid">
+            {[
+              {
+                id: 'attar',
+                tag: '01 / ATTAR',
+                title: 'ALLIE Attar',
+                desc: 'Alcohol-free pure concentrated attar oils aged in dark glass with oud, amber, and saffron.',
+                image:
+                  'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1000&q=90',
+                filterKey: 'perfume',
+              },
+              {
+                id: 'scent',
+                tag: '02 / SCENT',
+                title: 'ALLIE Scent',
+                desc: 'Signature Eau de Parfum & Extrait sprays crafted for clean projection and lasting aura.',
+                image: '/allie-mystery-perfume.jpeg',
+                filterKey: 'perfume',
+              },
+              {
+                id: 'shoe',
+                tag: '03 / SHOE',
+                title: 'ALLIE Shoe',
+                desc: 'Sculpted high-tops, monolithic boots, and zero-gravity runners in obsidian and emerald.',
+                image: '/allie-shoes-verdant.jpeg',
+                filterKey: 'shoes',
+              },
+              {
+                id: 'tshirt',
+                tag: '04 / T-SHIRT',
+                title: 'ALLIE T-Shirt',
+                desc: '420 GSM studio-washed heavyweight tees and minimal architectural everyday wear.',
+                image:
+                  'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=90',
+                filterKey: 'apparel',
+              },
+            ].map((dept) => (
+              <article
+                key={dept.id}
+                id={dept.id}
+                className="category-showcase-card"
+                onClick={() => {
+                  if (isPreLaunch) {
+                    handleSuspenseClick();
+                  } else {
+                    setActiveFilter(dept.filterKey);
+                    document.getElementById('shoes')?.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+              >
+                <div className="category-showcase-copy">
+                  <div>
+                    <span className="coming-soon-pill">{dept.tag}</span>
+                    <h3
+                      className="category-showcase-blur"
+                      style={{
+                        fontFamily: 'Space Grotesk, sans-serif',
+                        fontSize: 28,
+                        marginTop: 14,
+                        marginBottom: 8,
+                      }}
+                    >
+                      {dept.title}
+                    </h3>
+                    <p
+                      className="category-showcase-blur"
+                      style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}
+                    >
+                      {dept.desc}
+                    </p>
+                  </div>
+                  <span className="btn" style={{ width: 'fit-content' }}>
+                    {isPreLaunch ? 'Revealing Jan 01 · Notify Me →' : `Explore ${dept.title} →`}
+                  </span>
                 </div>
-                <a href="#newsletter-signup" className="btn" style={{ width: 'fit-content' }}>
-                  Notify Me on Drop →
-                </a>
-              </div>
-              <div className="coming-soon-media">
-                <img src="/allie-shoes-verdant.jpeg" alt="ALLIE Footwear Coming Soon" />
-              </div>
-            </article>
-
-            <article className="coming-soon-card">
-              <div className="coming-soon-copy">
-                <div>
-                  <span className="coming-soon-pill">● Coming Soon · Capsule 003</span>
-                  <h3
-                    style={{
-                      fontFamily: 'Space Grotesk, sans-serif',
-                      fontSize: 28,
-                      marginTop: 14,
-                      marginBottom: 8,
-                    }}
-                  >
-                    T-Shirts &amp; Apparel
-                  </h3>
-                  <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}>
-                    420 GSM studio-washed tees, boxy off-duty hoodies, and minimal embroidered
-                    everyday garments.
-                  </p>
+                <div className="category-showcase-media">
+                  {isPreLaunch && (
+                    <div className="suspense-veil">
+                      <span className="suspense-pill">Revealing Jan 01</span>
+                    </div>
+                  )}
+                  <img src={dept.image} alt={dept.title} loading="lazy" />
                 </div>
-                <a href="#newsletter-signup" className="btn" style={{ width: 'fit-content' }}>
-                  Notify Me on Drop →
-                </a>
-              </div>
-              <div className="coming-soon-media">
-                <img
-                  src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=90"
-                  alt="ALLIE T-Shirts & Apparel Coming Soon"
-                />
-              </div>
-            </article>
+              </article>
+            ))}
           </div>
         </section>
 

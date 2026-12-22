@@ -4,7 +4,10 @@ import {
   Menu,
   X,
   LogOut,
-  LayoutGrid,
+  Droplets,
+  Sparkles,
+  Footprints,
+  Shirt,
   Info,
   Package,
   User,
@@ -36,14 +39,27 @@ export default function Navbar() {
           </div>
         </Link>
 
-        <div className="nav-center-tagline">ALLIE / STUDIO SCENTS</div>
+        <nav className="nav-links" aria-label="Category Navigation">
+          <a href="/#attar">
+            <Droplets size={14} strokeWidth={1.75} />
+            Attar
+          </a>
+          <a href="/#scent">
+            <Sparkles size={14} strokeWidth={1.75} />
+            Scent
+          </a>
+          <a href="/#shoe">
+            <Footprints size={14} strokeWidth={1.75} />
+            Shoe
+          </a>
+          <a href="/#tshirt">
+            <Shirt size={14} strokeWidth={1.75} />
+            T-Shirt
+          </a>
+        </nav>
 
         <div className="nav-right-group">
-          <nav className="nav-links" aria-label="Primary Navigation">
-            <a href="/#shoes">
-              <LayoutGrid size={14} strokeWidth={1.75} />
-              Collection
-            </a>
+          <nav className="nav-links" aria-label="Account Navigation">
             <Link to="/about" className={location.pathname === '/about' ? 'active' : ''}>
               <Info size={14} strokeWidth={1.75} />
               About
@@ -108,9 +124,21 @@ export default function Navbar() {
 
       {mobileOpen && (
         <nav className="mobile-nav-drawer" aria-label="Mobile Navigation">
-          <a href="/#shoes" onClick={() => setMobileOpen(false)}>
-            <LayoutGrid size={15} style={{ verticalAlign: 'middle', marginRight: 8 }} />
-            Collection
+          <a href="/#attar" onClick={() => setMobileOpen(false)}>
+            <Droplets size={15} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+            Attar
+          </a>
+          <a href="/#scent" onClick={() => setMobileOpen(false)}>
+            <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+            Scent
+          </a>
+          <a href="/#shoe" onClick={() => setMobileOpen(false)}>
+            <Footprints size={15} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+            Shoe
+          </a>
+          <a href="/#tshirt" onClick={() => setMobileOpen(false)}>
+            <Shirt size={15} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+            T-Shirt
           </a>
           <Link to="/about" className={location.pathname === '/about' ? 'active' : ''}>
             <Info size={15} style={{ verticalAlign: 'middle', marginRight: 8 }} />
