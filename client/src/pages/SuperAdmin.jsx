@@ -599,7 +599,7 @@ export default function SuperAdmin() {
           ['orders', `Orders (${orders.length})`],
           ['products', `Products (${products.length})`],
           ['users', `User Profiles (${users.length})`],
-          ['inquiries', `Inquiries (${contacts.length + subscribers.length})`],
+          ['inquiries', `Notify List & Inquiries (${subscribers.length + contacts.length})`],
           ['cms', 'Site CMS & SEO'],
         ].map(([key, label]) => (
           <button
@@ -1347,36 +1347,101 @@ export default function SuperAdmin() {
           </div>
 
           <div className="glass-panel admin-table-wrap">
-            <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 20, marginBottom: 14 }}>
-              Newsletter Subscribers ({subscribers.length})
-            </h2>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12,
+                marginBottom: 14,
+              }}
+            >
+              <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 20 }}>
+                Launch Notify List — Email &amp; WhatsApp ({subscribers.length})
+              </h2>
+              {subscribers.length > 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const csv = [
+                      ['Email', 'WhatsApp', 'Source', 'Joined'],
+                      ...subscribers.map((s) => [
+                        s.email || '',
+                        s.whatsapp || '',
+                        s.source || 'notify_launch',
+                        s.createdAt || '',
+                      ]),
+                    ]
+                      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+                      .join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `allie-notify-list-${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                >
+                  <Download size={14} /> Export Notify CSV
+                </button>
+              )}
+            </div>
             <table className="admin-table">
               <thead>
                 <tr>
                   <th>Email</th>
+                  <th>WhatsApp</th>
                   <th>Joined</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {subscribers.map((s) => (
-                  <tr key={s._id}>
-                    <td>{s.email}</td>
-                    <td>{new Date(s.createdAt).toLocaleDateString()}</td>
-                    <td>
-                      <button
-                        className="size-chip"
-                        style={{ color: '#ff8aa0' }}
-                        onClick={async () => {
-                          await apiFetch(`/admin/subscribers/${s._id}`, { method: 'DELETE' });
-                          loadAll(false);
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {subscribers.map((s) => {
+                  const waDigits = (s.whatsapp || '').replace(/\D/g, '');
+                  return (
+                    <tr key={s._id}>
+                      <td>
+                        {s.email ? (
+                          <a href={`mailto:${s.email}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                            {s.email}
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--muted)' }}>—</span>
+                        )}
+                      </td>
+                      <td>
+                        {s.whatsapp ? (
+                          <a
+                            href={`https://wa.me/${waDigits}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: 'var(--green)', fontWeight: 600 }}
+                          >
+                            {s.whatsapp} ↗
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--muted)' }}>—</span>
+                        )}
+                      </td>
+                      <td>{new Date(s.createdAt).toLocaleDateString()}</td>
+                      <td>
+                        <button
+                          className="size-chip"
+                          style={{ color: '#c43e52' }}
+                          onClick={async () => {
+                            await apiFetch(`/admin/subscribers/${s._id}`, { method: 'DELETE' });
+                            loadAll(false);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

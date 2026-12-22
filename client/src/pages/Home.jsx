@@ -77,6 +77,17 @@ const FALLBACK_PERFUMES = [
   },
 ];
 
+const LAUNCH_TARGET_MS = new Date('2027-01-01T00:00:00').getTime();
+
+function getTimeRemaining() {
+  const diff = Math.max(0, LAUNCH_TARGET_MS - Date.now());
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const minutes = Math.floor((diff / (1000 * 60)) % 60);
+  const seconds = Math.floor((diff / 1000) % 60);
+  return { diff, days, hours, minutes, seconds };
+}
+
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [config, setConfig] = useState(null);
@@ -92,8 +103,17 @@ export default function Home() {
   const [focusEdition, setFocusEdition] = useState('100 ml');
 
   const [email, setEmail] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
   const [subMsg, setSubMsg] = useState('');
+  const [countdown, setCountdown] = useState(getTimeRemaining);
   const { addToCart, showToast } = useCart();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCountdown(getTimeRemaining());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     apiFetch('/products').then(setProducts).catch(console.error);
@@ -118,7 +138,18 @@ export default function Home() {
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
 
+  const isPreLaunch = countdown.diff > 0;
+
+  const handleSuspenseClick = () => {
+    showToast('Revealing Jan 01 New Year — Subscribe for early access.');
+    document.getElementById('newsletter-signup')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   const openFocus = (item) => {
+    if (isPreLaunch) {
+      handleSuspenseClick();
+      return;
+    }
     setFocusedPerfume(item);
     setFocusView('notes');
     setFocusEdition(item.sizes?.[1] || item.sizes?.[0] || '100 ml');
@@ -152,14 +183,20 @@ export default function Home() {
 
   const handleSubscribe = async (e) => {
     e.preventDefault();
+    setSubMsg('');
+    if (!email.trim() && !whatsapp.trim()) {
+      setSubMsg('Please enter your email or WhatsApp number.');
+      return;
+    }
     try {
       const res = await apiFetch('/subscribe', {
         method: 'POST',
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, whatsapp }),
       });
-      setSubMsg(res.message || 'Signal confirmed.');
+      setSubMsg(res.message || 'You will be notified on launch!');
       setEmail('');
-      showToast('Subscribed to ALLIE drops.');
+      setWhatsapp('');
+      showToast('Added to ALLIE launch notify list.');
     } catch (err) {
       setSubMsg(err.message);
     }
@@ -186,7 +223,7 @@ export default function Home() {
         canonicalPath="/"
       />
 
-      <main>
+      <main className={isPreLaunch ? 'prelaunch-locked' : ''}>
         {/* STUDIO PERFUME STAGE (REFERENCE VIDEO UI) */}
         <section className="studio-stage" aria-label="Perfume Capsule Studio">
           <div className={`studio-header ${focusedPerfume ? 'dimmed' : ''}`}>
@@ -206,6 +243,52 @@ export default function Home() {
                 {String(studioPerfumes.length).padStart(2, '0')} OBJECTS • 01 OLFACTIVE STUDIO
               </small>
             </div>
+          </div>
+
+          <div className={`launch-banner ${focusedPerfume ? 'dimmed' : ''}`} aria-label="Brand Launch Countdown">
+            <div className="launch-label">
+              <div className="launch-label-top">
+                <span className="launch-dot" />
+                <span>
+                  {countdown.diff === 0
+                    ? 'ALLIE OFFICIAL LAUNCH — LIVE NOW'
+                    : 'OFFICIAL BRAND LAUNCH · JAN 01, 2027'}
+                </span>
+              </div>
+              <div className="launch-sub">
+                {countdown.diff === 0
+                  ? 'The ALLIE Studio Collection is now unlocked.'
+                  : 'New Year Drop Unlocking Soon'}
+              </div>
+            </div>
+
+            {countdown.diff > 0 && (
+              <div className="launch-timer">
+                <div className="launch-unit">
+                  <strong>{String(countdown.days).padStart(2, '0')}</strong>
+                  <span>Days</span>
+                </div>
+                <div className="launch-unit">
+                  <strong>{String(countdown.hours).padStart(2, '0')}</strong>
+                  <span>Hours</span>
+                </div>
+                <div className="launch-unit">
+                  <strong>{String(countdown.minutes).padStart(2, '0')}</strong>
+                  <span>Mins</span>
+                </div>
+                <div className="launch-unit">
+                  <strong>{String(countdown.seconds).padStart(2, '0')}</strong>
+                  <span>Secs</span>
+                </div>
+                <a
+                  href="#newsletter-signup"
+                  className="btn btn-primary"
+                  style={{ minHeight: 54, padding: '0 20px', fontSize: 12, whiteSpace: 'nowrap' }}
+                >
+                  Notify Us →
+                </a>
+              </div>
+            )}
           </div>
 
           {!focusedPerfume ? (
@@ -240,6 +323,11 @@ export default function Home() {
                     <div className="studio-hook" />
                     <div className="studio-bottle-frame">
                       <img src={item.image} alt={item.name} />
+                      {isPreLaunch && (
+                        <div className="suspense-veil">
+                          <span className="suspense-pill">Revealing Jan 01</span>
+                        </div>
+                      )}
                     </div>
                     <div className="studio-card-meta">
                       <div className="studio-card-index">
@@ -441,24 +529,31 @@ export default function Home() {
                 <article
                   className="product"
                   key={product._id}
-                  onClick={() => setSelectedProduct(product)}
+                  onClick={() => (isPreLaunch ? handleSuspenseClick() : setSelectedProduct(product))}
                 >
                   <div className="product-image">
-                    {product.badge && (
+                    {isPreLaunch && (
+                      <div className="suspense-veil">
+                        <span className="suspense-pill">Classified · Jan 01</span>
+                      </div>
+                    )}
+                    {product.badge && !isPreLaunch && (
                       <div className={`product-badge ${product.badgeColor || 'green'}`}>
                         {product.badge}
                       </div>
                     )}
-                    <button
-                      className="quick"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedProduct(product);
-                      }}
-                      aria-label={`Quick view ${product.name}`}
-                    >
-                      ↗
-                    </button>
+                    {!isPreLaunch && (
+                      <button
+                        className="quick"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedProduct(product);
+                        }}
+                        aria-label={`Quick view ${product.name}`}
+                      >
+                        ↗
+                      </button>
+                    )}
                     <img src={product.image} alt={product.name} loading="lazy" />
                   </div>
 
@@ -474,6 +569,10 @@ export default function Home() {
                         className="add-btn"
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (isPreLaunch) {
+                            handleSuspenseClick();
+                            return;
+                          }
                           addToCart(
                             product,
                             product.sizes?.[1] ||
@@ -590,7 +689,15 @@ export default function Home() {
               </Link>
             </div>
             <div className="featured-media">
-              <img src="/allie-mystery-perfume.jpeg" alt="ALLIE Mystery Eau de Parfum" />
+              {isPreLaunch && (
+                <div className="suspense-veil">
+                  <span className="suspense-pill">Revealing Jan 01</span>
+                </div>
+              )}
+              <img
+                src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=90"
+                alt="ALLIE Studio Fragrance Editorial"
+              />
             </div>
           </div>
         </section>
@@ -621,22 +728,34 @@ export default function Home() {
           </div>
         </section>
 
-        {/* NEWSLETTER */}
+        {/* NOTIFY US */}
         <section className="section" id="newsletter-signup">
           <div className="newsletter-box">
-            <div className="section-label">STAY UPDATED</div>
-            <h2>Get Early Access.</h2>
-            <p>Be the first to know about new perfumes, footwear, and t-shirts.</p>
-            <form className="newsletter-form" onSubmit={handleSubscribe}>
+            <div className="section-label">NOTIFY US · JAN 01 LAUNCH</div>
+            <h2>Get Notified First.</h2>
+            <p>
+              Enter your Email or WhatsApp number and we will notify you the moment ALLIE goes
+              live.
+            </p>
+            <form
+              className="newsletter-form"
+              onSubmit={handleSubscribe}
+              style={{ maxWidth: 640 }}
+            >
               <input
                 type="email"
-                required
-                placeholder="Enter your email"
+                placeholder="Email address (e.g. you@gmail.com)"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
+              <input
+                type="tel"
+                placeholder="WhatsApp number (e.g. +91 98765 43210)"
+                value={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.value)}
+              />
               <button className="btn btn-primary" type="submit">
-                Subscribe →
+                Notify Me →
               </button>
             </form>
             {subMsg && (

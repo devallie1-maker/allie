@@ -301,6 +301,144 @@ a {
   margin-top: 4px;
 }
 
+/* New Year Launch Countdown (High-Contrast Spotlight) */
+.launch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 24px 28px;
+  margin-bottom: 30px;
+  border-radius: 22px;
+  border: 1px solid rgba(24, 255, 109, 0.35);
+  background: linear-gradient(135deg, #0d1210 0%, #141917 60%, #0f1b14 100%);
+  color: #ffffff;
+  box-shadow: 0 24px 60px rgba(14, 159, 87, 0.16), 0 10px 30px rgba(20, 20, 20, 0.18);
+}
+
+.launch-banner.dimmed {
+  display: none;
+}
+
+.launch-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.launch-label-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #18ff6d;
+}
+
+.launch-sub {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.launch-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #18ff6d;
+  box-shadow: 0 0 14px #18ff6d;
+  animation: pulseDot 1.6s infinite;
+}
+
+@keyframes pulseDot {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+.launch-timer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.launch-unit {
+  min-width: 76px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(24, 255, 109, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+
+.launch-unit strong {
+  display: block;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: #18ff6d;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pre-Launch Suspense Blur Mode (until Jan 1) */
+.prelaunch-locked .studio-bottle-frame img,
+.prelaunch-locked .product-image img,
+.prelaunch-locked .featured-media img,
+.prelaunch-locked .coming-soon-media img {
+  filter: blur(22px) brightness(0.88) scale(1.08);
+  user-select: none;
+  pointer-events: none;
+}
+
+.prelaunch-locked .studio-card-title,
+.prelaunch-locked .studio-card-sub,
+.prelaunch-locked .product-name,
+.prelaunch-locked .product-desc,
+.prelaunch-locked .product-price {
+  filter: blur(6px);
+  user-select: none;
+}
+
+.suspense-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgba(242, 241, 236, 0.22);
+  backdrop-filter: blur(4px);
+}
+
+.suspense-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 20, 20, 0.16);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(20, 20, 20, 0.08);
+}
+
+.launch-unit span {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 5px;
+}
+
 /* Horizontal Display Rail */
 .studio-rail-wrap {
   position: relative;
@@ -1056,6 +1194,12 @@ a {
   margin-bottom: 22px;
 }
 
+.featured-media {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
 .featured-media img {
   width: 100%;
   height: 380px;
@@ -1624,6 +1768,19 @@ footer {
   }
   .studio-focus-actions .btn {
     width: 100%;
+  }
+  .launch-banner {
+    padding: 14px 16px;
+  }
+  .launch-timer {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .launch-unit {
+    min-width: 0;
+    padding: 8px 6px;
   }
   .coming-soon-copy {
     padding: 22px;

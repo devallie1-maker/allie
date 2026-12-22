@@ -110,52 +110,101 @@ router.post('/contact', async (req, res) => {
   }
 });
 
-// POST /api/subscribe
+// POST /api/subscribe - Collect Email and/or WhatsApp number for launch notifications
 router.post('/subscribe', async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email || !email.includes('@')) {
-      return res.status(400).json({ error: 'Valid email is required.' });
-    }
+    const { email = '', whatsapp = '' } = req.body || {};
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const cleanWhatsapp = String(whatsapp).trim();
 
-    const normalized = email.toLowerCase().trim();
+    if (!normalizedEmail && !cleanWhatsapp) {
+      return res.status(400).json({ error: 'Please enter an email address or WhatsApp number.' });
+    }
+    if (normalizedEmail && !normalizedEmail.includes('@')) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    if (cleanWhatsapp && cleanWhatsapp.replace(/\D/g, '').length < 8) {
+      return res.status(400).json({ error: 'Please enter a valid WhatsApp number.' });
+    }
 
     if (isSupabaseDbReady()) {
       const sb = getSupabaseAdmin();
-      const { data: existing } = await sb
-        .from('allie_subscribers')
-        .select('id')
-        .eq('email', normalized)
-        .maybeSingle();
-      if (existing) return res.json({ ok: true, message: 'Already in the ALLIE signal.' });
+      if (normalizedEmail) {
+        const { data: exEmail } = await sb
+          .from('allie_subscribers')
+          .select('id')
+          .eq('email', normalizedEmail)
+          .maybeSingle();
+        if (exEmail) {
+          if (cleanWhatsapp) {
+            await sb.from('allie_subscribers').update({ whatsapp: cleanWhatsapp }).eq('id', exEmail.id);
+          }
+          return res.json({ ok: true, message: 'You are on the launch notification list.' });
+        }
+      }
+      if (cleanWhatsapp) {
+        const { data: exWa } = await sb
+          .from('allie_subscribers')
+          .select('id')
+          .eq('whatsapp', cleanWhatsapp)
+          .maybeSingle();
+        if (exWa) {
+          return res.json({ ok: true, message: 'Your WhatsApp is already registered for launch.' });
+        }
+      }
       const { error } = await sb.from('allie_subscribers').insert({
         id: `sub-${Date.now()}`,
-        email: normalized,
-        source: 'signal_newsletter',
+        email: normalizedEmail,
+        whatsapp: cleanWhatsapp,
+        source: 'notify_launch',
       });
       if (error) throw new Error(error.message);
-      return res.status(201).json({ ok: true, message: 'Signal confirmed.' });
+      return res.status(201).json({ ok: true, message: 'Notification request confirmed!' });
     }
 
     if (isDbConnected()) {
-      const existing = await Subscriber.findOne({ email: normalized });
-      if (existing) return res.json({ ok: true, message: 'Already in the ALLIE signal.' });
-      await Subscriber.create({ email: normalized });
-      return res.status(201).json({ ok: true, message: 'Signal confirmed.' });
+      const orQuery = [];
+      if (normalizedEmail) orQuery.push({ email: normalizedEmail });
+      if (cleanWhatsapp) orQuery.push({ whatsapp: cleanWhatsapp });
+      const existing = await Subscriber.findOne({ $or: orQuery });
+      if (existing) {
+        if (cleanWhatsapp && !existing.whatsapp) {
+          existing.whatsapp = cleanWhatsapp;
+          await existing.save();
+        }
+        return res.json({ ok: true, message: 'You are on the launch notification list.' });
+      }
+      await Subscriber.create({
+        email: normalizedEmail,
+        whatsapp: cleanWhatsapp,
+        source: 'notify_launch',
+      });
+      return res.status(201).json({ ok: true, message: 'Notification request confirmed!' });
     }
 
     const db = readLocalDb();
-    const exists = db.subscribers.some((s) => s.email.toLowerCase() === normalized);
-    if (!exists) {
-      db.subscribers.unshift({
-        _id: `sub-${Date.now()}`,
-        email: normalized,
-        source: 'signal_newsletter',
-        createdAt: new Date().toISOString(),
-      });
-      writeLocalDb(db);
+    const existingIdx = db.subscribers.findIndex(
+      (s) =>
+        (normalizedEmail && (s.email || '').toLowerCase() === normalizedEmail) ||
+        (cleanWhatsapp && (s.whatsapp || '') === cleanWhatsapp)
+    );
+    if (existingIdx !== -1) {
+      if (cleanWhatsapp && !db.subscribers[existingIdx].whatsapp) {
+        db.subscribers[existingIdx].whatsapp = cleanWhatsapp;
+        writeLocalDb(db);
+      }
+      return res.json({ ok: true, message: 'You are on the launch notification list.' });
     }
-    res.status(201).json({ ok: true, message: 'Signal confirmed.' });
+
+    db.subscribers.unshift({
+      _id: `sub-${Date.now()}`,
+      email: normalizedEmail,
+      whatsapp: cleanWhatsapp,
+      source: 'notify_launch',
+      createdAt: new Date().toISOString(),
+    });
+    writeLocalDb(db);
+    res.status(201).json({ ok: true, message: 'Notification request confirmed!' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

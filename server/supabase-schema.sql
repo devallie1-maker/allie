@@ -85,8 +85,9 @@ create table if not exists public.allie_contacts (
 
 create table if not exists public.allie_subscribers (
   id text primary key,
-  email text unique not null,
-  source text default 'signal_newsletter',
+  email text default '',
+  whatsapp text default '',
+  source text default 'notify_launch',
   created_at timestamptz default now()
 );
 

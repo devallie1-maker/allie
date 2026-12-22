@@ -136,8 +136,9 @@ export const mapSubscriberFromDb = (r) =>
     ? null
     : {
         _id: r.id,
-        email: r.email,
-        source: r.source || 'signal_newsletter',
+        email: r.email || '',
+        whatsapp: r.whatsapp || '',
+        source: r.source || 'notify_launch',
         createdAt: r.created_at,
       };
 
