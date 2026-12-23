@@ -101,6 +101,7 @@ create table if not exists public.allie_site_config (
   contact_email text default 'support.allie@gmail.com',
   dmca_email text default 'legal@ALLIE.store',
   instagram_url text default 'https://instagram.com',
+  countdown_enabled boolean not null default true,
   updated_at timestamptz default now()
 );
 

@@ -155,6 +155,7 @@ export const mapConfigFromDb = (r) =>
         contactEmail: r.contact_email,
         dmcaEmail: r.dmca_email,
         instagramUrl: r.instagram_url,
+        countdownEnabled: r.countdown_enabled !== false,
         updatedAt: r.updated_at,
       };
 

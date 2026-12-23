@@ -260,6 +260,7 @@ router.put('/config', async (req, res) => {
           contact_email: b.contactEmail || '',
           dmca_email: b.dmcaEmail || '',
           instagram_url: b.instagramUrl || '',
+          countdown_enabled: b.countdownEnabled !== false,
           updated_at: new Date().toISOString(),
         })
         .select('*')
@@ -279,6 +280,7 @@ router.put('/config', async (req, res) => {
     if (b.contactEmail !== undefined) safeConfig.contactEmail = String(b.contactEmail);
     if (b.dmcaEmail !== undefined) safeConfig.dmcaEmail = String(b.dmcaEmail);
     if (b.instagramUrl !== undefined) safeConfig.instagramUrl = String(b.instagramUrl);
+    if (typeof b.countdownEnabled === 'boolean') safeConfig.countdownEnabled = b.countdownEnabled;
 
     if (isDbConnected()) {
       const updated = await SiteConfig.findOneAndUpdate(

@@ -138,7 +138,8 @@ export default function Home() {
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
 
-  const isPreLaunch = countdown.diff > 0;
+  const countdownEnabled = config ? config.countdownEnabled !== false : true;
+  const isPreLaunch = countdownEnabled && countdown.diff > 0;
 
   const handleSuspenseClick = () => {
     showToast('Revealing Jan 01 New Year — Subscribe for early access.');
@@ -245,51 +246,53 @@ export default function Home() {
             </div>
           </div>
 
-          <div className={`launch-banner ${focusedPerfume ? 'dimmed' : ''}`} aria-label="Brand Launch Countdown">
-            <div className="launch-label">
-              <div className="launch-label-top">
-                <span className="launch-dot" />
-                <span>
+          {countdownEnabled && (
+            <div className={`launch-banner ${focusedPerfume ? 'dimmed' : ''}`} aria-label="Brand Launch Countdown">
+              <div className="launch-label">
+                <div className="launch-label-top">
+                  <span className="launch-dot" />
+                  <span>
+                    {countdown.diff === 0
+                      ? 'ALLIE OFFICIAL LAUNCH — LIVE NOW'
+                      : 'OFFICIAL BRAND LAUNCH · JAN 01, 2027'}
+                  </span>
+                </div>
+                <div className="launch-sub">
                   {countdown.diff === 0
-                    ? 'ALLIE OFFICIAL LAUNCH — LIVE NOW'
-                    : 'OFFICIAL BRAND LAUNCH · JAN 01, 2027'}
-                </span>
+                    ? 'The ALLIE Studio Collection is now unlocked.'
+                    : 'New Year Drop Unlocking Soon'}
+                </div>
               </div>
-              <div className="launch-sub">
-                {countdown.diff === 0
-                  ? 'The ALLIE Studio Collection is now unlocked.'
-                  : 'New Year Drop Unlocking Soon'}
-              </div>
-            </div>
 
-            {countdown.diff > 0 && (
-              <div className="launch-timer">
-                <div className="launch-unit">
-                  <strong>{String(countdown.days).padStart(2, '0')}</strong>
-                  <span>Days</span>
+              {countdown.diff > 0 && (
+                <div className="launch-timer">
+                  <div className="launch-unit">
+                    <strong>{String(countdown.days).padStart(2, '0')}</strong>
+                    <span>Days</span>
+                  </div>
+                  <div className="launch-unit">
+                    <strong>{String(countdown.hours).padStart(2, '0')}</strong>
+                    <span>Hours</span>
+                  </div>
+                  <div className="launch-unit">
+                    <strong>{String(countdown.minutes).padStart(2, '0')}</strong>
+                    <span>Mins</span>
+                  </div>
+                  <div className="launch-unit">
+                    <strong>{String(countdown.seconds).padStart(2, '0')}</strong>
+                    <span>Secs</span>
+                  </div>
+                  <a
+                    href="#newsletter-signup"
+                    className="btn btn-primary"
+                    style={{ minHeight: 54, padding: '0 20px', fontSize: 12, whiteSpace: 'nowrap' }}
+                  >
+                    Notify Us →
+                  </a>
                 </div>
-                <div className="launch-unit">
-                  <strong>{String(countdown.hours).padStart(2, '0')}</strong>
-                  <span>Hours</span>
-                </div>
-                <div className="launch-unit">
-                  <strong>{String(countdown.minutes).padStart(2, '0')}</strong>
-                  <span>Mins</span>
-                </div>
-                <div className="launch-unit">
-                  <strong>{String(countdown.seconds).padStart(2, '0')}</strong>
-                  <span>Secs</span>
-                </div>
-                <a
-                  href="#newsletter-signup"
-                  className="btn btn-primary"
-                  style={{ minHeight: 54, padding: '0 20px', fontSize: 12, whiteSpace: 'nowrap' }}
-                >
-                  Notify Us →
-                </a>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {!focusedPerfume ? (
             <div className="studio-rail-wrap">

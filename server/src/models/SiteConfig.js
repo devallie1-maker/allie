@@ -26,6 +26,7 @@ const siteConfigSchema = new mongoose.Schema(
     contactEmail: { type: String, default: 'support.allie@gmail.com' },
     dmcaEmail: { type: String, default: 'legal@ALLIE.store' },
     instagramUrl: { type: String, default: 'https://instagram.com' },
+    countdownEnabled: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

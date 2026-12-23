@@ -308,5 +308,6 @@ export const INITIAL_CONFIG = {
   contactEmail: 'support.allie@gmail.com',
   dmcaEmail: 'legal@ALLIE.store',
   instagramUrl: 'https://instagram.com',
+  countdownEnabled: true,
 };
 

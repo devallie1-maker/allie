@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer } from 'lucide-react';
+import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -477,6 +477,26 @@ export default function SuperAdmin() {
     showToast('Site configuration saved.');
   };
 
+  const countdownEnabled = config ? config.countdownEnabled !== false : true;
+
+  const handleToggleCountdown = async () => {
+    const nextEnabled = !countdownEnabled;
+    try {
+      const updated = await apiFetch('/admin/config', {
+        method: 'PUT',
+        body: JSON.stringify({ ...(config || {}), countdownEnabled: nextEnabled }),
+      });
+      setConfig(updated);
+      showToast(
+        nextEnabled
+          ? 'Countdown & Pre-Launch Blur enabled.'
+          : 'Countdown disabled — Website is now LIVE!'
+      );
+    } catch (err) {
+      showToast(err.message || 'Failed to update launch mode.');
+    }
+  };
+
   const filteredOrders = orders.filter((o) => {
     if (orderStatusFilter !== 'all' && o.orderStatus !== orderStatusFilter) return false;
     if (orderPaymentFilter !== 'all' && o.paymentStatus !== orderPaymentFilter) return false;
@@ -535,10 +555,24 @@ export default function SuperAdmin() {
             <span className="size-chip" style={{ fontSize: 11 }}>
               Supabase: {connections.supabase ? 'Connected' : 'Fallback'}
             </span>
+            <span
+              className={`size-chip ${!countdownEnabled ? 'active' : ''}`}
+              style={{ fontSize: 11 }}
+            >
+              {countdownEnabled ? '⏳ Pre-Launch Blur: ON' : '🟢 Website: LIVE'}
+            </span>
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            className={`btn ${countdownEnabled ? 'btn-primary' : ''}`}
+            onClick={handleToggleCountdown}
+            title="Toggle Jan 1 countdown & pre-launch blur"
+          >
+            <Globe size={15} />{' '}
+            {countdownEnabled ? 'Disable Countdown & Go Live' : 'Enable Countdown'}
+          </button>
           <button
             className={`btn ${autoSync ? 'btn-primary' : ''}`}
             onClick={() => setAutoSync((v) => !v)}
