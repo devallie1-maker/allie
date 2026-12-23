@@ -117,11 +117,18 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    apiFetch('/products').then(setProducts).catch(console.error);
-    apiFetch('/config')
-      .then(setConfig)
-      .catch(console.error)
-      .finally(() => setConfigLoaded(true));
+    const loadStorefront = () => {
+      apiFetch('/products').then(setProducts).catch(console.error);
+      apiFetch('/config')
+        .then(setConfig)
+        .catch(console.error)
+        .finally(() => setConfigLoaded(true));
+    };
+
+    loadStorefront();
+    const onFocus = () => loadStorefront();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   useEffect(() => {

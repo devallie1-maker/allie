@@ -7,8 +7,8 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
-import { connectDB } from './config/db.js';
-import { initSupabaseDb } from './config/supabaseDb.js';
+import { connectDB, isDbConnected } from './config/db.js';
+import { initSupabaseDb, isSupabaseDbReady } from './config/supabaseDb.js';
 import productsRoutes from './routes/products.js';
 import ordersRoutes from './routes/orders.js';
 import authRoutes from './routes/auth.js';
@@ -36,11 +36,15 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan('dev'));
 
-// Ensure DB/Supabase connections initialize once (works for both local server & Vercel serverless)
+// Ensure DB/Supabase connections initialize once (and retry if a previous cold start failed)
 let initPromise = null;
 function ensureInitialized() {
   if (!initPromise) {
-    initPromise = Promise.all([connectDB(), initSupabaseDb()]);
+    initPromise = Promise.all([connectDB(), initSupabaseDb()]).finally(() => {
+      if (!isDbConnected() && !isSupabaseDbReady()) {
+        initPromise = null;
+      }
+    });
   }
   return initPromise;
 }
