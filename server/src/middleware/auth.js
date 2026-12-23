@@ -72,9 +72,9 @@ export function hasSuperClearance(req) {
   return false;
 }
 
-async function syncUserProfile({ supabaseId, email, fullName, avatarUrl, provider, phone, phoneVerified }) {
+async function syncUserProfile({ supabaseId, email, fullName, avatarUrl, provider, phone }) {
   const superAdminEmail = (process.env.SUPER_ADMIN_EMAIL || 'admin@ALLIE.store').toLowerCase();
-  const normalizedEmail = (email || (phone ? `${phone.replace(/[^0-9]/g, '')}@phone.allie.local` : '')).toLowerCase();
+  const normalizedEmail = (email || '').toLowerCase();
   const isBootstrapAdmin = normalizedEmail === superAdminEmail;
 
   if (isSupabaseDbReady()) {
@@ -92,13 +92,12 @@ async function syncUserProfile({ supabaseId, email, fullName, avatarUrl, provide
         id: `user-${Date.now()}`,
         supabase_id: supabaseId,
         email: normalizedEmail,
-        full_name: fullName || (phone ? `Member ${phone.slice(-4)}` : normalizedEmail.split('@')[0]),
+        full_name: fullName || normalizedEmail.split('@')[0],
         avatar_url: avatarUrl || '',
         provider: provider || 'oauth',
         role: isBootstrapAdmin ? 'superadmin' : 'user',
         is_banned: false,
         phone: phone || '',
-        phone_verified: Boolean(phoneVerified),
         preferred_size: 'UK 8',
         default_address: { ...EMPTY_ADDRESS },
         order_count: 0,
@@ -123,7 +122,6 @@ async function syncUserProfile({ supabaseId, email, fullName, avatarUrl, provide
     if (fullName && !existing.full_name) patch.full_name = fullName;
     if (avatarUrl) patch.avatar_url = avatarUrl;
     if (phone) patch.phone = phone;
-    if (phoneVerified) patch.phone_verified = true;
     if (provider && existing.provider === 'email') patch.provider = provider;
     if (isBootstrapAdmin && existing.role !== 'superadmin') patch.role = 'superadmin';
 
@@ -236,7 +234,6 @@ export async function optionalAuth(req, _res, next) {
           avatarUrl: sbUser.user_metadata?.avatar_url || '',
           provider: sbUser.app_metadata?.provider || 'oauth',
           phone: sbUser.phone || '',
-          phoneVerified: Boolean(sbUser.phone_confirmed_at),
         });
         if (!user.isBanned) req.user = user;
       }

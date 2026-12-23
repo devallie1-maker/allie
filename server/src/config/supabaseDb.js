@@ -44,7 +44,6 @@ export const mapUserFromDb = (r) =>
         role: r.role || 'user',
         isBanned: Boolean(r.is_banned),
         phone: r.phone || '',
-        phoneVerified: Boolean(r.phone_verified),
         preferredSize: r.preferred_size || 'UK 8',
         defaultAddress: r.default_address || {
           line1: '',

@@ -136,42 +136,6 @@ export function AuthProvider({ children }) {
     await signInWithEmail(email);
   };
 
-  const sendPhoneOtp = async (phone) => {
-    const cleanPhone = String(phone || '').trim();
-    if (!cleanPhone.startsWith('+')) {
-      throw new Error('Include country code (e.g. +919876543210).');
-    }
-    if (isSupabaseConfigured && supabase) {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData?.session) {
-        const { error } = await supabase.auth.updateUser({ phone: cleanPhone });
-        if (error) throw error;
-        return { mode: 'phone_change' };
-      }
-      const { error } = await supabase.auth.signInWithOtp({ phone: cleanPhone });
-      if (error) throw error;
-      return { mode: 'sms' };
-    }
-    throw new Error('Supabase Phone OTP requires Supabase configuration.');
-  };
-
-  const verifyPhoneOtp = async (phone, token, mode = 'sms') => {
-    const cleanPhone = String(phone || '').trim();
-    const cleanToken = String(token || '').trim();
-    if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.auth.verifyOtp({
-        phone: cleanPhone,
-        token: cleanToken,
-        type: mode === 'phone_change' ? 'phone_change' : 'sms',
-      });
-      if (error) throw error;
-      await syncMe();
-      setAuthModalOpen(false);
-      return true;
-    }
-    throw new Error('Supabase Phone OTP requires Supabase configuration.');
-  };
-
   const updateProfile = async (profilePayload) => {
     const res = await apiFetch('/auth/profile', {
       method: 'PATCH',
@@ -223,8 +187,6 @@ export function AuthProvider({ children }) {
         signInWithOAuth,
         signInWithEmail,
         signInWithPassword,
-        sendPhoneOtp,
-        verifyPhoneOtp,
         updateProfile,
         verifySuperKey,
         lockSuperAdmin,

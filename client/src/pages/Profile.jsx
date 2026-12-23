@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Package, MapPin, Save, CheckCircle2, Smartphone } from 'lucide-react';
+import { Package, MapPin, Save } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import SEO from '../components/SEO';
@@ -13,8 +13,6 @@ export default function Profile() {
     userOrders,
     setAuthModalOpen,
     updateProfile,
-    sendPhoneOtp,
-    verifyPhoneOtp,
     refreshUser,
     signOut,
   } = useAuth();
@@ -31,10 +29,6 @@ export default function Profile() {
     country: 'India',
   });
   const [saving, setSaving] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [verifyingPhone, setVerifyingPhone] = useState(false);
-  const [phoneMsg, setPhoneMsg] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -77,35 +71,6 @@ export default function Profile() {
       showToast(err.message || 'Failed to update profile.');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleSendPhoneVerification = async () => {
-    setPhoneMsg('');
-    setVerifyingPhone(true);
-    try {
-      await sendPhoneOtp(form.phone);
-      setOtpSent(true);
-      setPhoneMsg(`SMS OTP dispatched to ${form.phone}.`);
-    } catch (err) {
-      setPhoneMsg(err.message || 'Could not send SMS OTP.');
-    } finally {
-      setVerifyingPhone(false);
-    }
-  };
-
-  const handleVerifyPhoneCode = async () => {
-    setPhoneMsg('');
-    setVerifyingPhone(true);
-    try {
-      await verifyPhoneOtp(form.phone, otpCode, 'phone_change');
-      setOtpSent(false);
-      setOtpCode('');
-      showToast('Mobile number verified!');
-    } catch (err) {
-      setPhoneMsg(err.message || 'Invalid OTP code.');
-    } finally {
-      setVerifyingPhone(false);
     }
   };
 
@@ -220,12 +185,6 @@ export default function Profile() {
                 <span className="size-chip" style={{ textTransform: 'uppercase', fontSize: 10 }}>
                   Auth: {user.provider || 'oauth'}
                 </span>
-                <span
-                  className={`size-chip ${user.phoneVerified ? 'active' : ''}`}
-                  style={{ fontSize: 10 }}
-                >
-                  {user.phoneVerified ? '✓ Mobile Verified' : 'Mobile Unverified'}
-                </span>
                 {user.lastLoginAt && (
                   <span className="size-chip" style={{ fontSize: 10 }}>
                     Last Seen: {new Date(user.lastLoginAt).toLocaleDateString()}
@@ -292,20 +251,11 @@ export default function Profile() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div className="field">
-              <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>Phone Number</span>
-                {user.phoneVerified ? (
-                  <span style={{ color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <CheckCircle2 size={12} /> Verified
-                  </span>
-                ) : (
-                  <span style={{ color: 'var(--gold)' }}>Unverified</span>
-                )}
-              </label>
+              <label>Phone Number</label>
               <input
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="+919876543210"
+                placeholder="+91 98765 43210"
               />
             </div>
             <div className="field">
@@ -324,62 +274,6 @@ export default function Profile() {
               </select>
             </div>
           </div>
-
-          {!user.phoneVerified && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 14,
-                border: '1px solid var(--line)',
-                background: 'rgba(255,255,255,0.02)',
-                display: 'grid',
-                gap: 10,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <Smartphone size={14} color="var(--gold)" /> Verify your mobile via SMS OTP
-                </span>
-                {!otpSent && (
-                  <button
-                    type="button"
-                    className="size-chip active"
-                    disabled={verifyingPhone || !form.phone}
-                    onClick={handleSendPhoneVerification}
-                  >
-                    {verifyingPhone ? 'Sending...' : 'Send OTP'}
-                  </button>
-                )}
-              </div>
-              {otpSent && (
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="Enter 6-digit OTP"
-                    style={{
-                      flex: 1,
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      border: '1px solid var(--line)',
-                      background: '#050607',
-                      color: 'white',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ minHeight: 40, padding: '0 16px' }}
-                    disabled={verifyingPhone || !otpCode}
-                    onClick={handleVerifyPhoneCode}
-                  >
-                    Verify
-                  </button>
-                </div>
-              )}
-              {phoneMsg && <div style={{ fontSize: 11, color: 'var(--gold)' }}>{phoneMsg}</div>}
-            </div>
-          )}
 
           <div className="field">
             <label>Street Address</label>

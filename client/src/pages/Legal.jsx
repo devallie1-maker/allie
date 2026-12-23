@@ -67,7 +67,7 @@ export function PrivacyPolicyPage() {
 
         <h2>1. Information We Collect</h2>
         <p>
-          When you sign in via Supabase (Google OAuth, Mobile OTP, or Email), place an order, or join
+          When you sign in via Supabase (Google OAuth or Email), place an order, or join
           the ALLIE Signal newsletter, we collect your name, email address, shipping coordinates, and
           order history. Payment card details are processed directly by PCI-compliant gateways
           (Razorpay / Stripe) and are never stored on ALLIE servers.

@@ -1203,19 +1203,7 @@ export default function SuperAdmin() {
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{u.email}</div>
                     </td>
                     <td>
-                      <div style={{ fontSize: 12 }}>
-                        {u.phone || 'No phone'}{' '}
-                        {u.phone && (
-                          <span
-                            style={{
-                              fontSize: 10,
-                              color: u.phoneVerified ? 'var(--green)' : 'var(--gold)',
-                            }}
-                          >
-                            ({u.phoneVerified ? 'Verified' : 'Unverified'})
-                          </span>
-                        )}
-                      </div>
+                      <div style={{ fontSize: 12 }}>{u.phone || 'No phone'}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>
                         {u.defaultAddress?.city
                           ? `${u.defaultAddress.city}, ${u.defaultAddress.country || 'India'}`
@@ -1776,17 +1764,7 @@ export default function SuperAdmin() {
               }}
             >
               <div>
-                <strong>Phone:</strong> {selectedUserDetail.user.phone || 'Not provided'}{' '}
-                {selectedUserDetail.user.phone && (
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: selectedUserDetail.user.phoneVerified ? 'var(--green)' : 'var(--gold)',
-                    }}
-                  >
-                    ({selectedUserDetail.user.phoneVerified ? '✓ Verified' : 'Unverified'})
-                  </span>
-                )}
+                <strong>Phone:</strong> {selectedUserDetail.user.phone || 'Not provided'}
               </div>
               <div>
                 <strong>Saved Address:</strong>{' '}

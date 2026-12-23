@@ -11,7 +11,6 @@ create table if not exists public.allie_users (
   role text not null default 'user' check (role in ('user', 'admin', 'superadmin')),
   is_banned boolean not null default false,
   phone text default '',
-  phone_verified boolean not null default false,
   preferred_size text default 'UK 8',
   default_address jsonb not null default '{"line1":"","city":"","state":"","postalCode":"","country":"India"}'::jsonb,
   order_count integer not null default 0,

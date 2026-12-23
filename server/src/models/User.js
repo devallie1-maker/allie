@@ -25,7 +25,6 @@ const userSchema = new mongoose.Schema(
     },
     isBanned: { type: Boolean, default: false },
     phone: { type: String, default: '' },
-    phoneVerified: { type: Boolean, default: false },
     preferredSize: { type: String, default: 'UK 8' },
     defaultAddress: { type: addressSchema, default: () => ({}) },
     orderCount: { type: Number, default: 0 },
