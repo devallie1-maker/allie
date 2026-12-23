@@ -1214,8 +1214,165 @@ a {
 }
 
 /* =========================================================
-   FEATURED STORY & VALUES
+   ALLIE / EAU DE PARFUM EDITORIAL SHOWCASE (REFERENCE IMAGE)
 ========================================================= */
+
+.parfum-showcase {
+  position: relative;
+  border-radius: 28px;
+  overflow: hidden;
+  border: 1px solid rgba(36, 84, 150, 0.12);
+  background: linear-gradient(125deg, #d7e3f1 0%, #e7eef6 45%, #f5f8fc 100%);
+  padding: clamp(32px, 5vw, 60px);
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 32px;
+  align-items: center;
+  box-shadow: 0 24px 64px rgba(28, 55, 92, 0.08);
+}
+
+.parfum-showcase-left {
+  position: relative;
+  z-index: 2;
+}
+
+.parfum-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #3a4f6b;
+  margin-bottom: 10px;
+}
+
+.parfum-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(64px, 8.5vw, 118px);
+  font-weight: 600;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  margin-bottom: 12px;
+  background: linear-gradient(110deg, #5d86ad 0%, #234770 32%, #6d93ba 55%, #1d3c61 78%, #5d86ad 100%);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: parfumShimmer 6.5s linear infinite, parfumFadeUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes parfumShimmer {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 240% center;
+  }
+}
+
+@keyframes parfumFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    letter-spacing: 0.08em;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: 0.02em;
+  }
+}
+
+.parfum-subtitle {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #3a495c;
+  margin-bottom: 20px;
+}
+
+.parfum-copy {
+  max-width: 440px;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #2f3b4a;
+  margin-bottom: 26px;
+}
+
+.parfum-notes-card {
+  max-width: 430px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(14px);
+  padding: 20px 24px;
+  box-shadow: 0 12px 32px rgba(35, 71, 112, 0.06);
+}
+
+.parfum-notes-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #46576c;
+  margin-bottom: 12px;
+}
+
+.parfum-notes-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+  list-style: disc;
+  padding-left: 16px;
+  font-size: 13px;
+  color: #25303d;
+}
+
+.parfum-showcase-right {
+  position: relative;
+  min-height: 410px;
+  display: grid;
+  place-items: center;
+}
+
+.parfum-watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(110px, 15vw, 220px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.parfum-bottle-cutout {
+  position: relative;
+  z-index: 2;
+  width: min(360px, 100%);
+  max-height: 420px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  filter: contrast(1.06) saturate(1.08);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+}
+
+.parfum-showcase:hover .parfum-bottle-cutout {
+  transform: translateY(-6px) scale(1.02);
+}
+
+.prelaunch-locked .parfum-bottle-cutout {
+  filter: blur(22px) brightness(0.9) scale(1.06);
+}
+
+.prelaunch-locked .parfum-notes-grid {
+  filter: blur(5px);
+}
 
 .featured {
   margin-top: 24px;
@@ -1838,6 +1995,7 @@ footer {
     display: grid;
   }
   .featured,
+  .parfum-showcase,
   .coming-soon-grid,
   .coming-soon-card,
   .category-showcase-grid,

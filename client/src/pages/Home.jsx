@@ -713,30 +713,43 @@ export default function Home() {
           </div>
         </section>
 
-        {/* FEATURED STORY */}
+        {/* ALLIE / EAU DE PARFUM EDITORIAL SHOWCASE */}
         <section className="section">
-          <div className="featured">
-            <div>
-              <div className="section-label">CAPSULE 001 / OLFACTIVE & FORM</div>
-              <h2>Quiet precision in every bottle.</h2>
-              <p>
-                Every ALLIE fragrance is compounded in small studio batches using smoked resins,
-                mineral aldehydes, and warm woods — housed alongside our architectural footwear
-                archive.
+          <div className="parfum-showcase">
+            <div className="parfum-showcase-left">
+              <div className="parfum-eyebrow">ALLIE / EAU DE PARFUM</div>
+              <h2 className="parfum-title">ALLIE</h2>
+              <div className="parfum-subtitle">FEEL THE LIGHT</div>
+              <p className="parfum-copy">
+                A luminous composition inspired by endless skies and soft morning light. Delicate
+                florals blend with airy musk and warm amber to create a fragrance that feels
+                weightless, elegant, and unforgettable.
               </p>
-              <Link to="/about" className="btn btn-primary">
-                Read the Story →
-              </Link>
+
+              <div className="parfum-notes-card">
+                <div className="parfum-notes-title">THE NOTES</div>
+                <ul className="parfum-notes-grid">
+                  <li>White peony</li>
+                  <li>Cashmere musk</li>
+                  <li>Bergamot</li>
+                  <li>White amber</li>
+                </ul>
+              </div>
             </div>
-            <div className="featured-media">
+
+            <div className="parfum-showcase-right">
+              <div className="parfum-watermark" aria-hidden="true">
+                ALLIE
+              </div>
               {isPreLaunch && (
-                <div className="suspense-veil">
+                <div className="suspense-veil" style={{ zIndex: 4, borderRadius: 20 }}>
                   <span className="suspense-pill">Revealing Jan 01</span>
                 </div>
               )}
               <img
-                src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=90"
-                alt="ALLIE Studio Fragrance Editorial"
+                className="parfum-bottle-cutout"
+                src="/allie-mystery-perfume.jpeg"
+                alt="ALLIE Mystery Eau de Parfum"
               />
             </div>
           </div>
