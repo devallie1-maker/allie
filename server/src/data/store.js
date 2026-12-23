@@ -4,7 +4,10 @@ import { fileURLToPath } from 'url';
 import { INITIAL_PRODUCTS, INITIAL_CONFIG } from './seedData.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOCAL_DB_PATH = path.join(__dirname, 'local-db.json');
+const BUNDLED_DB_PATH = path.join(__dirname, 'local-db.json');
+const LOCAL_DB_PATH = process.env.VERCEL
+  ? '/tmp/allie-local-db.json'
+  : BUNDLED_DB_PATH;
 
 const defaultData = {
   products: INITIAL_PRODUCTS,
@@ -35,25 +38,43 @@ const defaultData = {
   config: INITIAL_CONFIG,
 };
 
+let memoryStore = null;
+
 export function readLocalDb() {
+  if (memoryStore) {
+    return memoryStore;
+  }
   try {
-    if (!fs.existsSync(LOCAL_DB_PATH)) {
-      fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(defaultData, null, 2), 'utf-8');
-      return JSON.parse(JSON.stringify(defaultData));
+    const sourcePath = fs.existsSync(LOCAL_DB_PATH)
+      ? LOCAL_DB_PATH
+      : fs.existsSync(BUNDLED_DB_PATH)
+        ? BUNDLED_DB_PATH
+        : null;
+
+    if (!sourcePath) {
+      memoryStore = JSON.parse(JSON.stringify(defaultData));
+      return memoryStore;
     }
-    const raw = fs.readFileSync(LOCAL_DB_PATH, 'utf-8');
+
+    const raw = fs.readFileSync(sourcePath, 'utf-8');
     const parsed = JSON.parse(raw);
-    return {
+    memoryStore = {
       ...defaultData,
       ...parsed,
       config: { ...INITIAL_CONFIG, ...(parsed.config || {}) },
     };
+    return memoryStore;
   } catch {
-    return JSON.parse(JSON.stringify(defaultData));
+    memoryStore = JSON.parse(JSON.stringify(defaultData));
+    return memoryStore;
   }
 }
 
 export function writeLocalDb(data) {
-  fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  memoryStore = data;
+  try {
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[Store] Unable to persist local-db to disk:', err.message);
+  }
 }
-
