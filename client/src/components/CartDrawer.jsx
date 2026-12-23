@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Trash2, ShoppingBag } from 'lucide-react';
+import { Trash2, ShoppingBag, ShieldCheck, Truck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function CartDrawer() {
@@ -120,8 +120,12 @@ export default function CartDrawer() {
         </div>
 
         <div className="cart-bottom">
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+            <span>Shipping</span>
+            <span style={{ color: 'var(--green)', fontWeight: 600 }}>FREE</span>
+          </div>
           <div className="total">
-            <span>TOTAL</span>
+            <span>Total</span>
             <strong style={{ color: 'var(--green)' }}>₹{subtotal.toLocaleString('en-IN')}</strong>
           </div>
           <button
@@ -132,6 +136,23 @@ export default function CartDrawer() {
           >
             Proceed to Checkout →
           </button>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 14,
+              marginTop: 12,
+              fontSize: 11,
+              color: 'var(--muted)',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <ShieldCheck size={13} color="var(--green)" /> Secure Checkout
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Truck size={13} color="var(--green)" /> 7-Day Returns
+            </span>
+          </div>
         </div>
       </aside>
     </>

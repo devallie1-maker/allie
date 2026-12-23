@@ -746,24 +746,24 @@ export default function Home() {
         <section className="section">
           <div className="values">
             <div className="value-card">
-              <small>01 / EXTRACTION</small>
-              <h3>High Concentration</h3>
-              <p>22%–28% parfum oils engineered for clean 10-hour skin projection.</p>
+              <small>01 / AUTHENTIC</small>
+              <h3>100% Original</h3>
+              <p>Small-batch studio formulations and numbered releases crafted in-house.</p>
             </div>
             <div className="value-card">
-              <small>02 / ARCHITECTURE</small>
-              <h3>Studio Vessels</h3>
-              <p>Weighted matte glass flacons and sculpted footwear silhouettes.</p>
+              <small>02 / SECURED</small>
+              <h3>Razorpay Verified</h3>
+              <p>256-bit SSL encrypted checkout supporting UPI, Cards, and NetBanking.</p>
             </div>
             <div className="value-card">
-              <small>03 / DISPATCH</small>
-              <h3>Verified Checkout</h3>
-              <p>Direct Razorpay & Stripe gateway verification with live order tracking.</p>
+              <small>03 / DELIVERY</small>
+              <h3>Free Shipping</h3>
+              <p>Complimentary pan-India shipping with live order tracking on every order.</p>
             </div>
             <div className="value-card">
-              <small>04 / EDITION</small>
-              <h3>Small-Batch Drops</h3>
-              <p>Numbered studio releases with transparent stock and instant profile sync.</p>
+              <small>04 / SUPPORT</small>
+              <h3>7-Day Returns</h3>
+              <p>Easy 7-day returns and direct support at support.allie@gmail.com.</p>
             </div>
           </div>
         </section>

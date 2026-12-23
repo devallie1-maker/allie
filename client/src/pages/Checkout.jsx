@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Lock, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Lock, ShieldCheck, AlertTriangle, Truck, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
@@ -248,10 +248,25 @@ export default function Checkout() {
     <div className="page-wrap">
       <SEO title="Checkout | ALLIE Footwear" canonicalPath="/checkout" />
 
-      <div className="section-label">02 / CHECKOUT</div>
-      <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 40, marginBottom: 30 }}>
-        Complete Allocation
+      <div className="section-label">SECURE CHECKOUT</div>
+      <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 38, marginBottom: 18 }}>
+        Complete Your Order
       </h1>
+
+      <div
+        style={{
+          display: 'flex',
+          gap: 12,
+          flexWrap: 'wrap',
+          marginBottom: 26,
+          fontSize: 12,
+          color: 'var(--muted)',
+        }}
+      >
+        <span className="size-chip active">1. Bag Reviewed</span>
+        <span className="size-chip active">2. Delivery &amp; Payment</span>
+        <span className="size-chip">3. Order Confirmed</span>
+      </div>
 
       {noGatewayConfigured && (
         <div
@@ -291,12 +306,12 @@ export default function Checkout() {
           }}
         >
           <form className="glass-panel form-grid" onSubmit={handlePlaceOrder}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 22 }}>
-                Coordinates & Payment
+                Delivery &amp; Payment Details
               </h2>
-              <span style={{ fontSize: 11, color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Lock size={13} /> Gateway Secured
+              <span style={{ fontSize: 11, color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                <Lock size={13} /> 256-Bit SSL Encrypted
               </span>
             </div>
 
@@ -373,17 +388,19 @@ export default function Checkout() {
             </div>
 
             <div className="field">
-              <label>Payment Gateway</label>
+              <label>Payment Method</label>
               <select
                 value={form.paymentMethod}
                 onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
               >
                 <option value="razorpay">
-                  Razorpay (UPI / Cards / NetBanking) {!gateways.razorpay ? '— Not Configured' : ''}
+                  Razorpay — UPI, Cards, NetBanking &amp; Wallets
                 </option>
-                <option value="stripe">
-                  Stripe International (Cards / Apple Pay) {!gateways.stripe ? '— Not Configured' : ''}
-                </option>
+                {gateways.stripe && (
+                  <option value="stripe">
+                    Stripe International — Cards &amp; Apple Pay
+                  </option>
+                )}
               </select>
             </div>
 
@@ -411,7 +428,7 @@ export default function Checkout() {
 
             <button className="btn btn-primary" type="submit" disabled={loading}>
               <ShieldCheck size={16} />
-              {loading ? 'Connecting to Gateway...' : `Pay ₹${total.toLocaleString('en-IN')} via Gateway →`}
+              {loading ? 'Opening Secure Payment...' : `Pay ₹${total.toLocaleString('en-IN')} Securely →`}
             </button>
 
             <div className="trust-strip" style={{ marginTop: 4 }}>
@@ -424,51 +441,73 @@ export default function Checkout() {
             </div>
           </form>
 
-          <div className="glass-panel" style={{ height: 'fit-content' }}>
-            <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 22, marginBottom: 18 }}>
-              Order Manifest
-            </h2>
-            <div style={{ display: 'grid', gap: 14, marginBottom: 20 }}>
-              {items.map((item) => (
+          <div style={{ display: 'grid', gap: 18, height: 'fit-content' }}>
+            <div className="glass-panel">
+              <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 22, marginBottom: 18 }}>
+                Order Summary
+              </h2>
+              <div style={{ display: 'grid', gap: 14, marginBottom: 20 }}>
+                {items.map((item) => (
+                  <div
+                    key={`${item.productId}-${item.size}`}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingBottom: 12,
+                      borderBottom: '1px solid var(--line)',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                        {item.size} × {item.quantity}
+                      </div>
+                    </div>
+                    <strong>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: 'grid', gap: 8, fontSize: 14, color: 'var(--muted)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Subtotal</span>
+                  <span>₹{subtotal.toLocaleString('en-IN')}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Shipping</span>
+                  <span style={{ color: 'var(--green)', fontWeight: 600 }}>FREE</span>
+                </div>
                 <div
-                  key={`${item.productId}-${item.size}`}
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingBottom: 12,
-                    borderBottom: '1px solid rgba(255,255,255,0.08)',
+                    color: 'var(--ink)',
+                    fontSize: 18,
+                    fontWeight: 800,
+                    marginTop: 8,
+                    paddingTop: 12,
+                    borderTop: '1px solid var(--line)',
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                      {item.size} × {item.quantity}
-                    </div>
-                  </div>
-                  <strong>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
+                  <span>Total</span>
+                  <span style={{ color: 'var(--green)' }}>₹{total.toLocaleString('en-IN')}</span>
                 </div>
-              ))}
-            </div>
-            <div style={{ display: 'grid', gap: 8, fontSize: 14, color: 'var(--muted)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Subtotal</span>
-                <span>₹{subtotal.toLocaleString('en-IN')}</span>
               </div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  color: 'white',
-                  fontSize: 18,
-                  fontWeight: 800,
-                  marginTop: 8,
-                  paddingTop: 12,
-                  borderTop: '1px solid var(--line)',
-                }}
-              >
-                <span>Total</span>
-                <span style={{ color: 'var(--green)' }}>₹{total.toLocaleString('en-IN')}</span>
+            </div>
+
+            <div className="glass-panel" style={{ display: 'grid', gap: 12, fontSize: 13 }}>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>ALLIE Buyer Protection</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--muted)' }}>
+                <CheckCircle2 size={16} color="var(--green)" />
+                <span>100% Authentic small-batch studio products</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--muted)' }}>
+                <Truck size={16} color="var(--green)" />
+                <span>Free pan-India delivery with live tracking</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--muted)' }}>
+                <RotateCcw size={16} color="var(--green)" />
+                <span>7-day hassle-free returns &amp; support (support.allie@gmail.com)</span>
               </div>
             </div>
           </div>
