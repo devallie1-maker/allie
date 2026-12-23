@@ -105,3 +105,14 @@ create table if not exists public.allie_site_config (
   updated_at timestamptz default now()
 );
 
+-- Grant full access to Supabase service_role for backend API
+grant usage on schema public to service_role, anon, authenticated;
+grant all on table
+  public.allie_users,
+  public.allie_products,
+  public.allie_orders,
+  public.allie_contacts,
+  public.allie_subscribers,
+  public.allie_site_config
+to service_role;
+

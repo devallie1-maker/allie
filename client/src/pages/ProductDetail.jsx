@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import SEO from '../components/SEO';
@@ -116,7 +117,7 @@ export default function ProductDetail() {
               {product.name}
             </h1>
             <p>{product.description}</p>
-            {product.lore && <p style={{ color: '#cfd7d5' }}>{product.lore}</p>}
+            {product.lore && <p style={{ color: 'var(--ink)', fontWeight: 500 }}>{product.lore}</p>}
 
             <div className="modal-price">
               ₹{Number(product.price).toLocaleString('en-IN')}
@@ -158,6 +159,18 @@ export default function ProductDetail() {
               >
                 Buy Now →
               </button>
+            </div>
+
+            <div className="trust-strip">
+              <span>
+                <ShieldCheck size={14} color="var(--green)" /> 100% Authentic Studio Batch
+              </span>
+              <span>
+                <Truck size={14} color="var(--green)" /> Free Pan-India Shipping
+              </span>
+              <span>
+                <RotateCcw size={14} color="var(--green)" /> 7-Day Easy Returns
+              </span>
             </div>
           </div>
         </div>

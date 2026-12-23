@@ -596,6 +596,29 @@ export default function SuperAdmin() {
         </div>
       </div>
 
+      {/* DB PERSISTENCE WARNING */}
+      {connections.database === 'local-fallback' && (
+        <div
+          className="glass-panel"
+          style={{
+            marginBottom: 20,
+            padding: 18,
+            borderColor: 'rgba(201, 151, 0, 0.45)',
+            background: 'rgba(201, 151, 0, 0.08)',
+            fontSize: 13,
+            lineHeight: 1.6,
+          }}
+        >
+          <strong style={{ color: 'var(--gold)' }}>
+            ⚠ Temporary Fallback Mode Active (`local-fallback`):
+          </strong>{' '}
+          Supabase Postgres tables are not accessible yet, so changes will reset across serverless
+          refreshes. Run <code>server/supabase-schema.sql</code> in{' '}
+          <strong>Supabase → SQL Editor</strong> to save all edits, countdown state, and orders
+          permanently.
+        </div>
+      )}
+
       {/* KPI STATS */}
       <div className="stat-grid">
         <div className="stat-card">

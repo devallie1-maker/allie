@@ -413,6 +413,15 @@ export default function Checkout() {
               <ShieldCheck size={16} />
               {loading ? 'Connecting to Gateway...' : `Pay ₹${total.toLocaleString('en-IN')} via Gateway →`}
             </button>
+
+            <div className="trust-strip" style={{ marginTop: 4 }}>
+              <span>
+                <Lock size={13} color="var(--green)" /> 256-bit SSL Encrypted
+              </span>
+              <span>
+                <ShieldCheck size={13} color="var(--green)" /> UPI / Cards / NetBanking
+              </span>
+            </div>
           </form>
 
           <div className="glass-panel" style={{ height: 'fit-content' }}>

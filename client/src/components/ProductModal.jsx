@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function ProductModal({ product, onClose }) {
   const { addToCart } = useCart();
+  const navigate = useNavigate();
   const defaultOptions =
     product?.type === 'perfume'
       ? ['100 ml']
@@ -23,7 +25,7 @@ export default function ProductModal({ product, onClose }) {
   return (
     <div className="modal" onClick={onClose}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label="Close modal">
+        <button className="icon-btn modal-close" onClick={onClose} aria-label="Close modal">
           ×
         </button>
         <div className="modal-content">
@@ -50,7 +52,14 @@ export default function ProductModal({ product, onClose }) {
               )}
             </div>
 
-            <div style={{ fontSize: 11, color: 'var(--muted)', letterSpacing: '0.14em', marginBottom: 8 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: 'var(--muted)',
+                letterSpacing: '0.14em',
+                marginBottom: 8,
+              }}
+            >
               {product.type === 'perfume' ? 'SELECT VOLUME' : 'SELECT SIZE'}
             </div>
             <div className="size-grid">
@@ -65,19 +74,47 @@ export default function ProductModal({ product, onClose }) {
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div className="product-purchase-actions">
               <button
-                className="btn btn-primary"
-                style={{ flex: 1 }}
+                className="btn"
                 onClick={() => {
                   addToCart(product, selectedSize);
                   onClose();
                 }}
               >
-                Add to Collection +
+                Add to Bag +
               </button>
-              <Link to={`/product/${product.slug}`} className="btn" onClick={onClose}>
-                Full Specs
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  addToCart(product, selectedSize);
+                  onClose();
+                  navigate('/checkout');
+                }}
+              >
+                Buy Now →
+              </button>
+            </div>
+
+            <div className="trust-strip">
+              <span>
+                <ShieldCheck size={14} color="var(--green)" /> Razorpay Secured
+              </span>
+              <span>
+                <Truck size={14} color="var(--green)" /> Free Shipping
+              </span>
+              <span>
+                <RotateCcw size={14} color="var(--green)" /> 7-Day Returns
+              </span>
+            </div>
+
+            <div style={{ marginTop: 12 }}>
+              <Link
+                to={`/product/${product.slug}`}
+                onClick={onClose}
+                style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}
+              >
+                View Full Specifications →
               </Link>
             </div>
           </div>
@@ -86,4 +123,3 @@ export default function ProductModal({ product, onClose }) {
     </div>
   );
 }
-

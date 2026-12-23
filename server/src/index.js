@@ -50,6 +50,13 @@ app.use(async (_req, _res, next) => {
   next();
 });
 
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
+  next();
+});
+
 // API Routes
 app.use('/api/products', productsRoutes);
 app.use('/api/orders', ordersRoutes);

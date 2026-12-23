@@ -91,6 +91,7 @@ function getTimeRemaining() {
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [config, setConfig] = useState(null);
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [activeFilter, setActiveFilter] = useState('perfume');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('featured');
@@ -117,7 +118,10 @@ export default function Home() {
 
   useEffect(() => {
     apiFetch('/products').then(setProducts).catch(console.error);
-    apiFetch('/config').then(setConfig).catch(console.error);
+    apiFetch('/config')
+      .then(setConfig)
+      .catch(console.error)
+      .finally(() => setConfigLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -138,7 +142,7 @@ export default function Home() {
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
 
-  const countdownEnabled = config ? config.countdownEnabled !== false : true;
+  const countdownEnabled = configLoaded && config?.countdownEnabled !== false;
   const isPreLaunch = countdownEnabled && countdown.diff > 0;
 
   const handleSuspenseClick = () => {
