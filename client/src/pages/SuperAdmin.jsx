@@ -17,6 +17,7 @@ const EMPTY_PRODUCT = {
   badge: 'NEW / LIMITED',
   badgeColor: 'green',
   image: '',
+  gallery: [],
   sizes: ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'],
   stock: 20,
   featured: true,
@@ -1098,6 +1099,74 @@ export default function SuperAdmin() {
                 value={prodForm.description}
                 onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
               />
+            </div>
+
+            <div className="field">
+              <label>Full Specifications / Fragrance Notes (shown on product page)</label>
+              <textarea
+                rows={2}
+                value={prodForm.lore || ''}
+                onChange={(e) => setProdForm({ ...prodForm, lore: e.target.value })}
+                placeholder="e.g. Top: White peony · Heart: Bergamot · Base: Cashmere musk & White amber"
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 14,
+              }}
+            >
+              <div className="field">
+                <label>Category Label</label>
+                <input
+                  value={prodForm.category || ''}
+                  onChange={(e) => setProdForm({ ...prodForm, category: e.target.value })}
+                  placeholder="ALLIE / FRAGRANCE"
+                />
+              </div>
+              <div className="field">
+                <label>Gallery Image URLs (comma-separated)</label>
+                <input
+                  value={(prodForm.gallery || []).join(', ')}
+                  onChange={(e) =>
+                    setProdForm({
+                      ...prodForm,
+                      gallery: e.target.value
+                        .split(',')
+                        .map((u) => u.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="/allie-mystery-perfume.jpeg, /allie-mystery-perfume-orbit.jpeg"
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 14,
+              }}
+            >
+              <div className="field">
+                <label>SEO Page Title (optional)</label>
+                <input
+                  value={prodForm.seoTitle || ''}
+                  onChange={(e) => setProdForm({ ...prodForm, seoTitle: e.target.value })}
+                  placeholder="Mystery Eau de Parfum | ALLIE"
+                />
+              </div>
+              <div className="field">
+                <label>SEO Meta Description (optional)</label>
+                <input
+                  value={prodForm.seoDescription || ''}
+                  onChange={(e) => setProdForm({ ...prodForm, seoDescription: e.target.value })}
+                  placeholder="Short description for search engines..."
+                />
+              </div>
             </div>
 
             <div className="field">

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context/CartContext';
-import ProductModal from '../components/ProductModal';
 import SEO from '../components/SEO';
 
 const FILTERS = [
@@ -58,7 +57,6 @@ export default function Home() {
   const [activeFilter, setActiveFilter] = useState('perfume');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('featured');
-  const [selectedProduct, setSelectedProduct] = useState(null);
   const [heroIdx, setHeroIdx] = useState(0);
 
   const [email, setEmail] = useState('');
@@ -205,7 +203,9 @@ export default function Home() {
                 src={activeHero.image}
                 alt={activeHero.name}
                 style={{ cursor: 'pointer' }}
-                onClick={() => (isPreLaunch ? handleSuspenseClick() : setSelectedProduct(activeHero))}
+                onClick={() =>
+                  isPreLaunch ? handleSuspenseClick() : navigate(`/product/${activeHero.slug}`)
+                }
               />
 
               <div className="hero-bottle-meta">
@@ -371,8 +371,11 @@ export default function Home() {
                     key={product._id}
                     onClick={() => {
                       if (isPreLaunch) return handleSuspenseClick();
-                      if (isPermanentComingSoon) return handleComingSoonClick();
-                      setSelectedProduct(product);
+                      if (isPermanentComingSoon) {
+                        navigate(product.type === 'apparel' ? '/t-shirt' : '/shoe');
+                        return;
+                      }
+                      navigate(`/product/${product.slug}`);
                     }}
                   >
                     <div className="product-image">
@@ -391,9 +394,9 @@ export default function Home() {
                           className="quick"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedProduct(product);
+                            navigate(`/product/${product.slug}`);
                           }}
-                          aria-label={`Quick view ${product.name}`}
+                          aria-label={`View specifications for ${product.name}`}
                         >
                           →
                         </button>
@@ -608,8 +611,6 @@ export default function Home() {
           </div>
         </section>
       </main>
-
-      <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
     </>
   );
 }
