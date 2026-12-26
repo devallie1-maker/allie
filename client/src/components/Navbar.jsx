@@ -92,7 +92,7 @@ export default function Navbar() {
             <>
               <Link
                 to="/profile"
-                className="nav-signin-pill"
+                className="nav-signin-pill desktop-only-nav-item"
                 title={`${user.fullName || user.email} — Profile`}
               >
                 <User size={15} strokeWidth={1.75} />
@@ -100,7 +100,7 @@ export default function Navbar() {
               </Link>
               <Link
                 to="/orders"
-                className="icon-btn"
+                className="icon-btn desktop-only-nav-item"
                 title="My Orders"
                 aria-label="My Orders"
               >
@@ -108,7 +108,7 @@ export default function Navbar() {
               </Link>
               <button
                 type="button"
-                className="icon-btn"
+                className="icon-btn desktop-only-nav-item"
                 onClick={signOut}
                 title="Sign Out"
                 aria-label="Sign Out"
@@ -119,7 +119,7 @@ export default function Navbar() {
           ) : (
             <button
               type="button"
-              className="nav-signin-pill"
+              className="nav-signin-pill desktop-only-nav-item"
               onClick={() => setAuthModalOpen(true)}
             >
               <User size={15} strokeWidth={1.75} />
@@ -189,6 +189,17 @@ export default function Navbar() {
               <Link to="/orders" className={location.pathname === '/orders' ? 'active' : ''}>
                 My Orders
               </Link>
+              <button
+                type="button"
+                className="btn"
+                style={{ marginTop: 6 }}
+                onClick={() => {
+                  setMobileOpen(false);
+                  signOut();
+                }}
+              >
+                <LogOut size={15} /> Sign Out
+              </button>
             </>
           ) : (
             <button
