@@ -214,15 +214,6 @@ export default function Home() {
     }
   };
 
-  const marqueeItems = config?.marqueeItems || [
-    'ALLIE.SCENT',
-    'STUDIO FRAGRANCE',
-    'CAPSULE 001',
-    'OBSIDIAN AMBER',
-    'SOLAR MUSK',
-    'DARK VETIVER',
-  ];
-
   const backdropPerfumes = focusedPerfume
     ? studioPerfumes.filter((p) => p._id !== focusedPerfume._id).slice(0, 3)
     : [];
@@ -278,27 +269,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* STUDIO PERFUME STAGE (REFERENCE VIDEO UI) */}
+        {/* STUDIO PERFUME RAIL */}
         <section className="studio-stage" aria-label="Perfume Capsule Studio">
-          <div className={`studio-header ${focusedPerfume ? 'dimmed' : ''}`}>
-            <h2 className="studio-title">
-              Crafted by
-              <br />
-              allie<span>.</span>
-            </h2>
-
-            <div className="studio-meta">
-              <div className="studio-eyebrow">CAPSULE 001 / ALLIE SCENT</div>
-              <p>
-                Signature scents.
-                <br />A quiet state of mind.
-              </p>
-              <small>
-                {String(studioPerfumes.length).padStart(2, '0')} OBJECTS • 01 OLFACTIVE STUDIO
-              </small>
-            </div>
-          </div>
-
           {countdownEnabled && (
             <div className={`launch-banner ${focusedPerfume ? 'dimmed' : ''}`} aria-label="Brand Launch Countdown">
               <div className="launch-label">
@@ -502,17 +474,6 @@ export default function Home() {
             </div>
           )}
         </section>
-
-        {/* MARQUEE */}
-        <div className="marquee">
-          <div className="marquee-track">
-            {[...marqueeItems, ...marqueeItems].map((item, i) => (
-              <span key={i}>
-                {item} {i % 3 === 0 && <b>✦</b>}
-              </span>
-            ))}
-          </div>
-        </div>
 
         {/* FULL COLLECTION */}
         <section className="section" id="shoes">
