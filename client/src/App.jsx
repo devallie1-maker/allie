@@ -16,6 +16,7 @@ import { DMCAPage, PrivacyPolicyPage, TermsPage } from './pages/Legal';
 import Checkout from './pages/Checkout';
 import Orders from './pages/Orders';
 import Profile from './pages/Profile';
+import ComingSoon from './pages/ComingSoon';
 import SuperAdmin from './pages/SuperAdmin';
 
 function ScrollToTop() {
@@ -59,6 +60,8 @@ function AppShell() {
         <Route path="/checkout/success" element={<Checkout />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/shoe" element={<ComingSoon category="shoe" />} />
+        <Route path="/t-shirt" element={<ComingSoon category="tshirt" />} />
         <Route path="/malak45" element={<SuperAdmin />} />
       </Routes>
 

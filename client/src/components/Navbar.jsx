@@ -21,6 +21,8 @@ export default function Navbar() {
   const [activePill, setActivePill] = useState('scent');
 
   useEffect(() => {
+    if (location.pathname === '/shoe') setActivePill('shoe');
+    else if (location.pathname === '/t-shirt') setActivePill('tshirt');
     setMobileOpen(false);
   }, [location.pathname]);
 
@@ -35,13 +37,17 @@ export default function Navbar() {
     }
   };
 
-  const handleCategoryJump = (key, hash) => {
+  const handleCategoryJump = (key, target) => {
     setActivePill(key);
     setMobileOpen(false);
+    if (target.startsWith('/')) {
+      navigate(target);
+      return;
+    }
     if (location.pathname !== '/') {
-      navigate(`/${hash}`);
+      navigate(`/${target}`);
     } else {
-      const id = hash.replace('#', '');
+      const id = target.replace('#', '');
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
     }
   };
@@ -147,8 +153,8 @@ export default function Navbar() {
           {[
             ['attar', 'Attar', '#attar'],
             ['scent', 'Scent', '#scent'],
-            ['shoe', 'Shoe', '#shoe'],
-            ['tshirt', 'T-Shirt', '#tshirt'],
+            ['shoe', 'Shoe', '/shoe'],
+            ['tshirt', 'T-Shirt', '/t-shirt'],
           ].map(([key, label, hash]) => (
             <button
               key={key}

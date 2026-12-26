@@ -445,7 +445,18 @@ a {
   object-fit: contain;
   mix-blend-mode: multiply;
   filter: contrast(1.06) saturate(1.08);
+  animation: parfumFloat 5.5s ease-in-out infinite;
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+}
+
+@keyframes parfumFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 .parfum-showcase-right:hover .parfum-bottle-cutout {

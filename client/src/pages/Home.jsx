@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context/CartContext';
@@ -65,6 +66,7 @@ export default function Home() {
   const [subMsg, setSubMsg] = useState('');
   const [countdown, setCountdown] = useState(getTimeRemaining);
   const { addToCart, showToast } = useCart();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -471,6 +473,7 @@ export default function Home() {
                 desc: 'Sculpted high-tops, monolithic boots, and zero-gravity runners in obsidian and emerald.',
                 image: '/allie-shoes-verdant.jpeg',
                 filterKey: 'shoes',
+                route: '/shoe',
                 comingSoon: true,
               },
               {
@@ -481,6 +484,7 @@ export default function Home() {
                 image:
                   'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=90',
                 filterKey: 'apparel',
+                route: '/t-shirt',
                 comingSoon: true,
               },
             ].map((dept) => {
@@ -491,8 +495,11 @@ export default function Home() {
                   id={dept.id}
                   className={`category-showcase-card ${dept.comingSoon ? 'permanent-coming-soon' : ''}`}
                   onClick={() => {
+                    if (dept.route) {
+                      navigate(dept.route);
+                      return;
+                    }
                     if (isPreLaunch) return handleSuspenseClick();
-                    if (dept.comingSoon) return handleComingSoonClick();
                     setActiveFilter(dept.filterKey);
                     document.getElementById('shoes')?.scrollIntoView({ behavior: 'smooth' });
                   }}
