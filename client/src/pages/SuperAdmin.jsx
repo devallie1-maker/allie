@@ -1,5 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react';
-import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe, Sliders } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe, Sliders, Sparkles } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { DEFAULT_IMAGE_ADJUST, processStudioImage } from '../lib/imageStudio';
@@ -88,6 +88,8 @@ export default function SuperAdmin() {
   const [imgAdjust, setImgAdjust] = useState(DEFAULT_IMAGE_ADJUST);
   const [imgPreview, setImgPreview] = useState('');
   const [processingImg, setProcessingImg] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiEditing, setAiEditing] = useState(false);
 
   const loadAll = async (silent = false) => {
     try {
@@ -356,6 +358,35 @@ export default function SuperAdmin() {
       showToast(err.message || 'Could not apply image adjustments.');
     } finally {
       setProcessingImg(false);
+    }
+  };
+
+  const handleAiImageEdit = async () => {
+    const src = rawImageSrc || prodForm.image;
+    if (!src) return;
+    setAiEditing(true);
+    try {
+      const payload = src.startsWith('data:')
+        ? { dataUrl: src, prompt: aiPrompt }
+        : { imageUrl: src, prompt: aiPrompt };
+
+      const aiRes = await apiFetch('/admin/ai-image-edit', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      const baseName = (rawFileName || 'product').replace(/\.[^.]+$/, '') + '-ai.jpg';
+      setRawImageSrc(aiRes.dataUrl);
+      setRawFileName(baseName);
+      setImgAdjust(DEFAULT_IMAGE_ADJUST);
+      const fitted = await processStudioImage(aiRes.dataUrl, DEFAULT_IMAGE_ADJUST);
+      setImgPreview(fitted);
+      await uploadProcessedDataUrl(fitted, baseName);
+      showToast('AI Studio Edit complete & uploaded.');
+    } catch (err) {
+      showToast(err.message || 'AI image edit failed.');
+    } finally {
+      setAiEditing(false);
     }
   };
 
@@ -1249,7 +1280,7 @@ export default function SuperAdmin() {
                       type="button"
                       className="btn btn-primary"
                       style={{ minHeight: 38, padding: '0 16px', fontSize: 12 }}
-                      disabled={processingImg}
+                      disabled={processingImg || aiEditing}
                       onClick={handleApplyImageAdjust}
                     >
                       {processingImg ? 'Fitting...' : 'Apply & Upload Fit'}
@@ -1265,6 +1296,58 @@ export default function SuperAdmin() {
                     >
                       Reset Auto-Fix
                     </button>
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 6,
+                      paddingTop: 10,
+                      borderTop: '1px dashed var(--line)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 12 }}>
+                      <Sparkles size={14} color="var(--plum)" /> AI Studio Edit (Gemini)
+                    </div>
+                    <input
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="Optional prompt (default: pure white #FFFFFF studio background & crisp lighting)"
+                      style={{ fontSize: 12, padding: '8px 10px' }}
+                    />
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {[
+                        {
+                          label: 'Pure White Studio',
+                          text: 'Remove the background completely and place this exact product centered on a pure solid #FFFFFF white studio background with crisp commercial lighting and a subtle natural shadow.',
+                        },
+                        {
+                          label: 'Luxury Bottle Glow',
+                          text: 'Enhance this fragrance bottle with clean studio reflections and balanced lighting on a pure solid #FFFFFF white background, preserving the exact logo and label.',
+                        },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          className="btn"
+                          style={{ minHeight: 28, padding: '0 10px', fontSize: 11 }}
+                          onClick={() => setAiPrompt(preset.text)}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ minHeight: 34, padding: '0 14px', fontSize: 12, marginLeft: 'auto' }}
+                        disabled={aiEditing || processingImg}
+                        onClick={handleAiImageEdit}
+                      >
+                        <Sparkles size={13} style={{ marginRight: 6 }} />
+                        {aiEditing ? 'AI Editing...' : 'AI Studio Edit'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -332,4 +332,85 @@ router.post('/upload', async (req, res) => {
   }
 });
 
+// Gemini AI Studio Image Edit (requires GEMINI_API_KEY in server env)
+router.post('/ai-image-edit', async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(400).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Add it to server/.env and Vercel Environment Variables.',
+      });
+    }
+
+    const { dataUrl, imageUrl, prompt } = req.body || {};
+    let mimeType = 'image/jpeg';
+    let base64Data = '';
+
+    if (dataUrl && typeof dataUrl === 'string') {
+      const matches = dataUrl.match(/^data:(.+?);base64,(.+)$/);
+      if (!matches) return res.status(400).json({ error: 'Invalid base64 dataUrl' });
+      mimeType = matches[1];
+      base64Data = matches[2];
+    } else if (imageUrl && typeof imageUrl === 'string') {
+      const imgRes = await fetch(imageUrl);
+      if (!imgRes.ok) {
+        return res.status(400).json({ error: `Could not fetch source image (${imgRes.status})` });
+      }
+      mimeType = imgRes.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
+      const arrayBuf = await imgRes.arrayBuffer();
+      base64Data = Buffer.from(arrayBuf).toString('base64');
+    } else {
+      return res.status(400).json({ error: 'Provide dataUrl or imageUrl to edit.' });
+    }
+
+    const defaultInstruction =
+      'Remove the background completely and place this exact product centered on a pure solid #FFFFFF white studio background with balanced commercial product lighting, crisp edges, and a subtle natural contact shadow. Preserve the exact product shape, colors, logo, and label text without distorting them.';
+    const finalPrompt = (prompt && String(prompt).trim()) || defaultInstruction;
+    const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
+
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: finalPrompt },
+                { inlineData: { mimeType, data: base64Data } },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseModalities: ['IMAGE', 'TEXT'],
+          },
+        }),
+      }
+    );
+
+    const payload = await geminiRes.json();
+    if (!geminiRes.ok) {
+      return res.status(geminiRes.status).json({
+        error: payload?.error?.message || 'Gemini image edit request failed.',
+      });
+    }
+
+    const parts = payload?.candidates?.[0]?.content?.parts || [];
+    const imagePart = parts.find((p) => p.inlineData?.data);
+    if (!imagePart) {
+      const textPart = parts.find((p) => p.text)?.text;
+      return res.status(422).json({
+        error: textPart || 'Gemini did not return an edited image. Try a clearer studio prompt.',
+      });
+    }
+
+    const outMime = imagePart.inlineData.mimeType || 'image/png';
+    const outDataUrl = `data:${outMime};base64,${imagePart.inlineData.data}`;
+    res.json({ dataUrl: outDataUrl, mimeType: outMime, model });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
