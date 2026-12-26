@@ -78,3 +78,4 @@ export async function processStudioImage(src, adjust = DEFAULT_IMAGE_ADJUST) {
 
   return canvas.toDataURL('image/jpeg', 0.9);
 }
+

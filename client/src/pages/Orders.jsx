@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Printer, Truck, CheckCircle2, Clock } from 'lucide-react';
 import { apiFetch } from '../lib/api';
