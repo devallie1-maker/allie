@@ -8,6 +8,8 @@ import {
   Package,
   User,
   ShoppingBag,
+  Home as HomeIcon,
+  Sparkles,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -203,6 +205,62 @@ export default function Navbar() {
           )}
         </nav>
       )}
+
+      {/* Native Phone Bottom App Bar */}
+      <nav className="mobile-bottom-nav" aria-label="Phone Quick Navigation">
+        <Link
+          to="/"
+          className={`mobile-tab-item ${location.pathname === '/' ? 'active' : ''}`}
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          <HomeIcon size={19} strokeWidth={1.9} />
+          <span>Home</span>
+        </Link>
+        <button
+          type="button"
+          className="mobile-tab-item"
+          onClick={() => handleCategoryJump('scent', '#shoes')}
+        >
+          <Sparkles size={19} strokeWidth={1.9} />
+          <span>Shop</span>
+        </button>
+        <Link
+          to="/orders"
+          className={`mobile-tab-item ${location.pathname === '/orders' ? 'active' : ''}`}
+        >
+          <Package size={19} strokeWidth={1.9} />
+          <span>Orders</span>
+        </Link>
+        <button
+          type="button"
+          className="mobile-tab-item"
+          onClick={() => setCartOpen(true)}
+        >
+          <div style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+            <ShoppingBag size={19} strokeWidth={1.9} />
+            {count > 0 && <span className="mobile-tab-badge">{count}</span>}
+          </div>
+          <span>Bag</span>
+        </button>
+        {user ? (
+          <Link
+            to="/profile"
+            className={`mobile-tab-item ${location.pathname === '/profile' ? 'active' : ''}`}
+          >
+            <User size={19} strokeWidth={1.9} />
+            <span>Profile</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="mobile-tab-item"
+            onClick={() => setAuthModalOpen(true)}
+          >
+            <User size={19} strokeWidth={1.9} />
+            <span>Sign in</span>
+          </button>
+        )}
+      </nav>
     </div>
   );
 }
