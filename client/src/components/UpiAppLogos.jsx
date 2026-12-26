@@ -1,42 +1,42 @@
-export default function UpiAppLogos({ compact = false }) {
+function buildAppUpiLink(upiIntent, scheme) {
+  if (!upiIntent) return '';
+  if (scheme === 'upi') return upiIntent;
+  return upiIntent.replace(/^upi:\/\/pay/i, `${scheme}://pay`);
+}
+
+export default function UpiAppLogos({ compact = false, upiIntent = '', onDesktopHint }) {
+  const isInteractive = Boolean(upiIntent);
+
   const pillStyle = {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 5,
-    padding: compact ? '4px 8px' : '6px 11px',
+    gap: 6,
+    padding: compact ? '5px 10px' : '8px 14px',
     borderRadius: 999,
-    border: '1px solid rgba(54, 18, 40, 0.12)',
+    border: isInteractive
+      ? '1px solid rgba(54, 18, 40, 0.2)'
+      : '1px solid rgba(54, 18, 40, 0.12)',
     background: '#ffffff',
-    fontSize: compact ? 10 : 11,
+    fontSize: compact ? 11 : 12,
     fontWeight: 700,
-    color: '#231622',
-    boxShadow: '0 2px 8px rgba(35, 22, 34, 0.04)',
+    color: '#1f1720',
+    boxShadow: isInteractive
+      ? '0 4px 12px rgba(35, 22, 34, 0.08)'
+      : '0 2px 8px rgba(35, 22, 34, 0.04)',
     whiteSpace: 'nowrap',
+    textDecoration: 'none',
+    cursor: isInteractive ? 'pointer' : 'default',
+    transition: 'transform 0.15s ease, box-shadow 0.15s ease',
   };
 
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: compact ? 'flex-start' : 'center',
-        gap: compact ? 6 : 8,
-      }}
-      aria-label="Supported UPI Apps"
-    >
-      {/* Official UPI Mark */}
-      <span style={pillStyle} title="Unified Payments Interface (UPI)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M13 3L6 14h5l-1 7 8-12h-5l0-6z" fill="#097939" />
-          <path d="M16 5l-3 5h4l-3 6 6-9h-4V5z" fill="#ED752E" opacity="0.9" />
-        </svg>
-        UPI
-      </span>
-
-      {/* Google Pay */}
-      <span style={pillStyle} title="Google Pay">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+  const apps = [
+    {
+      id: 'gpay',
+      name: 'Google Pay',
+      scheme: 'tez://upi',
+      href: upiIntent ? upiIntent.replace(/^upi:\/\/pay/i, 'tez://upi/pay') : '',
+      icon: (
+        <svg width={compact ? 16 : 18} height={compact ? 16 : 18} viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="#4285F4"
             d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.5c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3.1-4.3 3.1-7.3z"
@@ -54,39 +54,111 @@ export default function UpiAppLogos({ compact = false }) {
             d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9C17 2.9 14.7 2 12 2 8 2 4.6 4.2 2.9 7.7l3.3 2.6C7 7.8 9.3 6 12 6z"
           />
         </svg>
-        GPay
-      </span>
-
-      {/* PhonePe */}
-      <span style={pillStyle} title="PhonePe">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" fill="#5F259F" />
+      ),
+      label: <span>GPay</span>,
+    },
+    {
+      id: 'phonepe',
+      name: 'PhonePe',
+      href: buildAppUpiLink(upiIntent, 'phonepe'),
+      icon: (
+        <svg width={compact ? 16 : 18} height={compact ? 16 : 18} viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#5F259F" />
           <path
-            d="M14.8 7.5H9.5v2h2.1v6.2h2V13h1.2c1.7 0 2.9-1.1 2.9-2.7 0-1.7-1.2-2.8-2.9-2.8zm-.2 3.8h-1V9.3h1c.7 0 1.2.4 1.2 1 0 .6-.5 1-1.2 1z"
-            fill="#fff"
+            d="M15.6 8.2c0-.5-.4-.9-.9-.9h-1.6L11.2 5l-1.5 1 1.3 1.3H8.2v1.6h1.3v3.5c0 1.8 1 2.9 2.7 2.9.6 0 1.1-.1 1.5-.3v2.5h1.8V9.8h.1V8.2zm-1.9 5c-.3.2-.7.3-1.1.3-.8 0-1.3-.5-1.3-1.4V8.9h2.4v4.3z"
+            fill="#FFFFFF"
           />
         </svg>
-        PhonePe
-      </span>
-
-      {/* Paytm */}
-      <span style={pillStyle} title="Paytm">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="2" y="4" width="20" height="16" rx="4" fill="#00BAF2" />
-          <path d="M6 12h12M12 7v10" stroke="#002970" strokeWidth="2.4" strokeLinecap="round" />
+      ),
+      label: <span style={{ color: '#5F259F' }}>PhonePe</span>,
+    },
+    {
+      id: 'paytm',
+      name: 'Paytm',
+      href: buildAppUpiLink(upiIntent, 'paytmmp'),
+      icon: (
+        <svg width={compact ? 18 : 20} height={compact ? 16 : 18} viewBox="0 0 28 20" aria-hidden="true">
+          <rect width="28" height="20" rx="4" fill="#F0F9FF" stroke="#BAE6FD" />
+          <text
+            x="4"
+            y="13.5"
+            fontFamily="Arial, sans-serif"
+            fontSize="8.5"
+            fontWeight="800"
+            fill="#002970"
+          >
+            Pay
+          </text>
+          <text
+            x="17.5"
+            y="13.5"
+            fontFamily="Arial, sans-serif"
+            fontSize="7.5"
+            fontWeight="800"
+            fill="#00BAF2"
+          >
+            tm
+          </text>
         </svg>
-        Paytm
-      </span>
-
-      {/* BHIM */}
-      <span style={pillStyle} title="BHIM UPI">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3L5 14h6l-1 7 9-12h-6l-1-6z" fill="#FF6F00" />
-          <path d="M15 5l-3 5h5l-4 7 6-9h-4V5z" fill="#138808" />
+      ),
+      label: (
+        <span>
+          <span style={{ color: '#002970' }}>Pay</span>
+          <span style={{ color: '#00BAF2' }}>tm</span>
+        </span>
+      ),
+    },
+    {
+      id: 'bhim',
+      name: 'BHIM UPI',
+      href: buildAppUpiLink(upiIntent, 'upi'),
+      icon: (
+        <svg width={compact ? 16 : 18} height={compact ? 16 : 18} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12.5 2L5 14.5h6.2L9.8 22 19 10.5h-6L12.5 2z" fill="#FF6F00" />
+          <path d="M15.8 4.2l-3.4 5.6h5.1L13 18.2l6.8-8.7h-4.4l.4-5.3z" fill="#138808" />
         </svg>
-        BHIM
-      </span>
+      ),
+      label: (
+        <span>
+          <span style={{ color: '#FF6F00' }}>BHIM</span>{' '}
+          <span style={{ color: '#138808' }}>UPI</span>
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: compact ? 'flex-start' : 'center',
+        gap: compact ? 6 : 8,
+      }}
+      aria-label="Supported UPI Apps"
+    >
+      {apps.map((app) =>
+        isInteractive ? (
+          <a
+            key={app.id}
+            href={app.href}
+            style={pillStyle}
+            title={`Pay with ${app.name}`}
+            onClick={() => {
+              if (onDesktopHint) onDesktopHint(app.name);
+            }}
+          >
+            {app.icon}
+            {app.label}
+          </a>
+        ) : (
+          <span key={app.id} style={pillStyle} title={app.name}>
+            {app.icon}
+            {app.label}
+          </span>
+        )
+      )}
     </div>
   );
 }
-

@@ -29,6 +29,7 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [verifyingReturn, setVerifyingReturn] = useState(false);
   const [pendingPayment, setPendingPayment] = useState(null);
+  const [comingSoonNotice, setComingSoonNotice] = useState('');
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
@@ -253,11 +254,16 @@ export default function Checkout() {
             Pay Rs. {Number(gateway.payableAmount || order.total).toLocaleString('en-IN')}
           </h1>
           <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 14 }}>
-            Order <strong>{order.orderNumber}</strong> · Auto-confirms automatically as soon as your UPI payment completes
+            Order <strong>{order.orderNumber}</strong> · Tap a UPI app or scan the QR below
           </p>
 
           <div style={{ marginBottom: 16 }}>
-            <UpiAppLogos />
+            <UpiAppLogos
+              upiIntent={gateway.upiIntent}
+              onDesktopHint={(appName) =>
+                showToast(`Opening ${appName}... On desktop, scan the QR code with your phone.`)
+              }
+            />
           </div>
 
           {qrImage && (
@@ -285,18 +291,13 @@ export default function Checkout() {
             </p>
           )}
 
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
-            {gateway.upiIntent && (
+          {gateway.upiIntent && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
               <a href={gateway.upiIntent} className="btn btn-primary">
-                Open UPI App →
+                Open Any UPI App →
               </a>
-            )}
-            {gateway.checkoutUrl && (
-              <a href={gateway.checkoutUrl} target="_blank" rel="noreferrer" className="btn">
-                Open Payment Page
-              </a>
-            )}
-          </div>
+            </div>
+          )}
 
           <div
             style={{
@@ -468,17 +469,124 @@ export default function Checkout() {
 
             <div className="field">
               <label>Payment Method</label>
-              <select
-                value={form.paymentMethod}
-                onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
-              >
-                <option value="famgateway">
-                  Instant UPI &amp; QR (GPay, PhonePe, Paytm, BHIM)
-                </option>
-              </select>
-              <div style={{ marginTop: 8 }}>
-                <UpiAppLogos compact />
+              <div style={{ display: 'grid', gap: 10 }}>
+                {/* Active UPI Option */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm({ ...form, paymentMethod: 'famgateway' });
+                    setComingSoonNotice('');
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    padding: '14px 16px',
+                    borderRadius: 16,
+                    border: '2px solid var(--plum)',
+                    background: 'rgba(255, 255, 255, 0.92)',
+                    cursor: 'pointer',
+                    display: 'grid',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontWeight: 700, fontSize: 14, color: '#231622' }}>
+                      ● Instant UPI &amp; QR (Zero Fee)
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        background: 'rgba(13, 150, 104, 0.12)',
+                        color: '#0d9668',
+                      }}
+                    >
+                      ACTIVE
+                    </span>
+                  </div>
+                  <UpiAppLogos compact />
+                </button>
+
+                {/* Coming Soon Options */}
+                {[
+                  {
+                    id: 'cards',
+                    title: 'Credit / Debit Cards',
+                    sub: 'Visa, Mastercard, RuPay, Amex',
+                  },
+                  {
+                    id: 'netbanking',
+                    title: 'NetBanking & Wallets',
+                    sub: 'HDFC, ICICI, SBI, Axis & 40+ banks',
+                  },
+                  {
+                    id: 'cod',
+                    title: 'Cash on Delivery (COD)',
+                    sub: 'Pay at doorstep on eligible pin codes',
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      const msg = `${opt.title} is coming soon. Please use Instant UPI for now.`;
+                      setComingSoonNotice(msg);
+                      showToast(msg);
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      padding: '12px 16px',
+                      borderRadius: 14,
+                      border: '1px solid var(--line)',
+                      background: 'rgba(255, 255, 255, 0.55)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      opacity: 0.85,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13, color: '#231622' }}>
+                        {opt.title}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{opt.sub}</div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        background: 'rgba(140, 122, 134, 0.14)',
+                        color: 'var(--muted)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      COMING SOON
+                    </span>
+                  </button>
+                ))}
               </div>
+
+              {comingSoonNotice && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    background: 'rgba(201, 151, 0, 0.1)',
+                    border: '1px solid rgba(201, 151, 0, 0.35)',
+                    fontSize: 12,
+                    color: '#7a5a00',
+                    fontWeight: 600,
+                  }}
+                >
+                  {comingSoonNotice}
+                </div>
+              )}
             </div>
 
             {user && (
