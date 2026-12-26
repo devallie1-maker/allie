@@ -531,8 +531,8 @@ export default function Home() {
             </div>
             <div className="value-card">
               <small>02 / SECURED</small>
-              <h3>Razorpay Verified</h3>
-              <p>256-bit SSL encrypted checkout supporting UPI, Cards, and NetBanking.</p>
+              <h3>FamGateway UPI</h3>
+              <p>Instant encrypted UPI &amp; QR checkout with automated UTR verification.</p>
             </div>
             <div className="value-card">
               <small>03 / DELIVERY</small>

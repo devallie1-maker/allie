@@ -1,7 +1,4 @@
 import express from 'express';
-import crypto from 'crypto';
-import Razorpay from 'razorpay';
-import Stripe from 'stripe';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
@@ -14,25 +11,176 @@ import { syncOrderToUserProfile } from '../utils/profileSync.js';
 
 const router = express.Router();
 
-function getRazorpay() {
-  if (
-    process.env.RAZORPAY_KEY_ID &&
-    process.env.RAZORPAY_KEY_SECRET &&
-    !process.env.RAZORPAY_KEY_ID.includes('xxxxx')
-  ) {
-    return new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
-  }
-  return null;
+function getFamGatewayConfig() {
+  const apiKey = (process.env.FAMGATEWAY_API_KEY || '').trim();
+  const baseUrl = (process.env.FAMGATEWAY_BASE_URL || 'https://famgateway.in').replace(/\/+$/, '');
+  if (!apiKey || apiKey.includes('your-')) return null;
+  return { apiKey, baseUrl };
 }
 
-function getStripe() {
-  if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes('xxxxx')) {
-    return new Stripe(process.env.STRIPE_SECRET_KEY);
+async function verifyFamGatewayOrder(fgOrderId) {
+  const fg = getFamGatewayConfig();
+  if (!fg) throw new Error('FamGateway is not configured on the server.');
+
+  const verifyUrl = `${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`;
+  let resp = await fetch(verifyUrl, {
+    method: 'GET',
+    headers: { 'X-Api-Key': fg.apiKey },
+  });
+
+  if (resp.status === 404) {
+    resp = await fetch(`${fg.baseUrl}/api/check-order-status`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key': fg.apiKey,
+      },
+      body: JSON.stringify({ api_key: fg.apiKey, order_id: fgOrderId }),
+    });
   }
-  return null;
+
+  const raw = await resp.json().catch(() => ({}));
+  const data = raw?.data || raw;
+  const statusStr = String(data?.status || data?.payment_status || '').toLowerCase();
+  const isPaid = Boolean(
+    data?.is_paid === true ||
+      statusStr === 'success' ||
+      statusStr === 'paid' ||
+      statusStr === 'completed'
+  );
+  const utr = String(data?.utr || data?.transaction_id || data?.txn_id || '').trim();
+  const paidAmount = data?.amount ?? data?.payable_amount ?? null;
+
+  return { isPaid, utr, paidAmount, status: statusStr || 'pending', raw };
+}
+
+async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId, verifiedAmountPaise) {
+  const assertOrderMatchesGateway = (orderTotal, gatewayOrderId) => {
+    if (gatewayOrderId && verifiedGatewayOrderId && gatewayOrderId !== verifiedGatewayOrderId) {
+      throw new Error('Gateway order ID mismatch.');
+    }
+    if (verifiedAmountPaise != null && verifiedAmountPaise !== Math.round(Number(orderTotal) * 100)) {
+      throw new Error('Gateway payment amount mismatch.');
+    }
+  };
+
+  const nowIso = new Date().toISOString();
+
+  if (isSupabaseDbReady()) {
+    const sb = getSupabaseAdmin();
+    const { data: existing } = await sb
+      .from('allie_orders')
+      .select('*')
+      .eq('order_number', orderNumber)
+      .maybeSingle();
+    if (!existing) return null;
+    assertOrderMatchesGateway(existing.total, existing.gateway_order_id);
+
+    const wasPaid = existing.payment_status === 'paid';
+    const nextStatus = existing.order_status === 'pending' ? 'processing' : existing.order_status;
+    const nextHistory = [
+      ...(existing.status_history || []),
+      {
+        status: nextStatus,
+        note: `Payment verified (${paymentId}). Queued for processing.`,
+        updatedAt: nowIso,
+        updatedBy: 'famgateway',
+      },
+    ];
+
+    const { data: updated, error } = await sb
+      .from('allie_orders')
+      .update({
+        payment_status: 'paid',
+        payment_id: paymentId,
+        order_status: nextStatus,
+        status_history: nextHistory,
+        updated_at: nowIso,
+      })
+      .eq('id', existing.id)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+
+    if (!wasPaid) {
+      await decrementProductStock(existing.items);
+    }
+
+    await syncOrderToUserProfile({
+      userId: existing.user_id,
+      customerEmail: existing.customer_email,
+      saveToProfile: false,
+    });
+
+    return mapOrderFromDb(updated);
+  }
+
+  if (isDbConnected()) {
+    const existing = await Order.findOne({ orderNumber });
+    if (!existing) return null;
+    assertOrderMatchesGateway(existing.total, existing.gatewayOrderId);
+
+    const wasPaid = existing.paymentStatus === 'paid';
+    existing.paymentStatus = 'paid';
+    existing.paymentId = paymentId;
+    if (existing.orderStatus === 'pending') existing.orderStatus = 'processing';
+    existing.statusHistory = [
+      ...(existing.statusHistory || []),
+      {
+        status: existing.orderStatus,
+        note: `Payment verified (${paymentId}). Queued for processing.`,
+        updatedAt: nowIso,
+        updatedBy: 'famgateway',
+      },
+    ];
+    await existing.save();
+
+    if (!wasPaid) {
+      await decrementProductStock(existing.items);
+    }
+
+    await syncOrderToUserProfile({
+      userId: existing.userId,
+      customerEmail: existing.customerEmail,
+      saveToProfile: false,
+    });
+
+    return existing;
+  }
+
+  const db = readLocalDb();
+  const idx = (db.orders || []).findIndex((o) => o.orderNumber === orderNumber);
+  if (idx === -1) return null;
+  assertOrderMatchesGateway(db.orders[idx].total, db.orders[idx].gatewayOrderId);
+
+  const wasPaid = db.orders[idx].paymentStatus === 'paid';
+  const nextStatus =
+    db.orders[idx].orderStatus === 'pending' ? 'processing' : db.orders[idx].orderStatus;
+  db.orders[idx].paymentStatus = 'paid';
+  db.orders[idx].paymentId = paymentId;
+  db.orders[idx].orderStatus = nextStatus;
+  db.orders[idx].statusHistory = [
+    ...(db.orders[idx].statusHistory || []),
+    {
+      status: nextStatus,
+      note: `Payment verified (${paymentId}). Queued for processing.`,
+      updatedAt: nowIso,
+      updatedBy: 'famgateway',
+    },
+  ];
+  writeLocalDb(db);
+
+  if (!wasPaid) {
+    await decrementProductStock(db.orders[idx].items);
+  }
+
+  await syncOrderToUserProfile({
+    userId: db.orders[idx].userId,
+    customerEmail: db.orders[idx].customerEmail,
+    saveToProfile: false,
+  });
+
+  return db.orders[idx];
 }
 
 async function decrementProductStock(items = []) {
@@ -156,7 +304,7 @@ router.post('/', optionalAuth, async (req, res) => {
       customerPhone,
       shippingAddress,
       items,
-      paymentMethod = 'razorpay',
+      paymentMethod = 'famgateway',
       saveToProfile = true,
     } = req.body;
 
@@ -167,8 +315,8 @@ router.post('/', optionalAuth, async (req, res) => {
       return res.status(400).json({ error: 'Customer and shipping details are required.' });
     }
 
-    if (!['razorpay', 'stripe'].includes(paymentMethod)) {
-      return res.status(400).json({ error: 'Unsupported payment gateway.' });
+    if (paymentMethod !== 'famgateway') {
+      return res.status(400).json({ error: 'Only FamGateway UPI is enabled right now.' });
     }
 
     let verifiedItems;
@@ -184,71 +332,59 @@ router.post('/', optionalAuth, async (req, res) => {
     const total = subtotal;
     const orderNumber = `ALLIE-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
-    let gatewayOrderId = '';
-    let stripeUrl = '';
-    const gatewayMode = paymentMethod;
-
     const amountPaise = Math.round(total * 100);
     if (amountPaise < 100) {
       return res.status(400).json({ error: 'Order amount must be at least ₹1 (100 paise).' });
     }
 
-    if (paymentMethod === 'razorpay') {
-      const rzp = getRazorpay();
-      if (!rzp) {
-        return res.status(503).json({
-          error:
-            'Razorpay payment gateway is not configured. Orders can only be confirmed after gateway payment.',
-          code: 'GATEWAY_NOT_CONFIGURED',
-        });
-      }
-      try {
-        const rzpOrder = await rzp.orders.create({
-          amount: amountPaise,
-          currency: 'INR',
-          receipt: orderNumber,
-        });
-        gatewayOrderId = rzpOrder.id;
-      } catch (rzpErr) {
-        const status = rzpErr?.statusCode === 401 ? 401 : 500;
-        return res.status(status).json({
-          error:
-            rzpErr?.error?.description ||
-            rzpErr?.message ||
-            'Failed to create Razorpay order.',
-        });
-      }
-    } else if (paymentMethod === 'stripe') {
-      const stripe = getStripe();
-      if (!stripe) {
-        return res.status(503).json({
-          error:
-            'Stripe payment gateway is not configured. Orders can only be confirmed after gateway payment.',
-          code: 'GATEWAY_NOT_CONFIGURED',
-        });
-      }
-      const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        mode: 'payment',
-        customer_email: normalizedEmail,
-        line_items: verifiedItems.map((item) => ({
-          price_data: {
-            currency: 'inr',
-            product_data: {
-              name: `${item.name} (${item.size || 'UK 8'})`,
-              images: item.image ? [item.image] : [],
-            },
-            unit_amount: Math.round(item.price * 100),
-          },
-          quantity: item.quantity,
-        })),
-        success_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/checkout/success?order=${orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/checkout?cancelled=true`,
-        metadata: { orderNumber },
+    const fg = getFamGatewayConfig();
+    if (!fg) {
+      return res.status(503).json({
+        error:
+          'FamGateway is not configured. Add FAMGATEWAY_API_KEY in server/.env to enable UPI checkout.',
+        code: 'GATEWAY_NOT_CONFIGURED',
       });
-      gatewayOrderId = session.id;
-      stripeUrl = session.url;
     }
+
+    const clientBase = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    const fgResp = await fetch(`${fg.baseUrl}/api/create-order`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key': fg.apiKey,
+      },
+      body: JSON.stringify({
+        api_key: fg.apiKey,
+        order_id: orderNumber,
+        amount: Number(total).toFixed(2),
+        customer_name: String(customerName).trim(),
+        customer_email: normalizedEmail,
+        customer_phone: String(customerPhone || '').trim() || '9999999999',
+        note: `ALLIE Order ${orderNumber}`,
+        redirect_url: `${clientBase}/checkout?order=${orderNumber}&gateway=famgateway`,
+        webhook_url: `${clientBase}/api/orders/famgateway-webhook`,
+      }),
+    });
+
+    const fgRaw = await fgResp.json().catch(() => ({}));
+    const fgData = fgRaw?.data || fgRaw;
+    if (!fgResp.ok || fgRaw?.success === false || fgRaw?.status === false) {
+      return res.status(fgResp.status === 401 ? 401 : 502).json({
+        error:
+          fgRaw?.message ||
+          fgRaw?.error ||
+          fgData?.message ||
+          'Failed to create FamGateway UPI order.',
+      });
+    }
+
+    const gatewayOrderId = String(fgData?.order_id || orderNumber);
+    const checkoutUrl = fgData?.checkout_url || fgData?.payment_url || '';
+    const qrUrl = fgData?.qr_url || fgData?.qr_code || '';
+    const upiIntent = fgData?.upi_intent || fgData?.intent || '';
+    const upiId = fgData?.upi_id || '';
+    const payableAmount = Number(fgData?.payable_amount || total);
+    const gatewayMode = 'famgateway';
 
     let resolvedUserId = req.user?._id ? String(req.user._id) : null;
     if (!resolvedUserId) {
@@ -366,9 +502,12 @@ router.post('/', optionalAuth, async (req, res) => {
         mode: gatewayMode,
         gatewayOrderId,
         amount: amountPaise,
+        payableAmount,
         currency: 'INR',
-        razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
-        stripeUrl,
+        checkoutUrl,
+        qrUrl,
+        upiIntent,
+        upiId,
       },
     });
   } catch (err) {
@@ -376,193 +515,66 @@ router.post('/', optionalAuth, async (req, res) => {
   }
 });
 
-// POST /api/orders/verify-payment - Strictly verify Razorpay signature or Stripe session
+// POST /api/orders/verify-payment - Verify FamGateway UPI payment status directly with FamGateway
 router.post('/verify-payment', async (req, res) => {
   try {
-    const {
+    const { orderNumber, gatewayOrderId } = req.body || {};
+    if (!orderNumber) {
+      return res.status(400).json({ error: 'orderNumber is required.' });
+    }
+
+    const lookupId = String(gatewayOrderId || orderNumber);
+    const fgCheck = await verifyFamGatewayOrder(lookupId);
+
+    if (!fgCheck.isPaid) {
+      return res.json({
+        verified: false,
+        pending: true,
+        status: fgCheck.status,
+      });
+    }
+
+    const paymentId = fgCheck.utr || lookupId;
+    const verifiedAmountPaise =
+      fgCheck.paidAmount != null ? Math.round(Number(fgCheck.paidAmount) * 100) : null;
+
+    const updated = await markOrderPaidInDb(
       orderNumber,
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-      stripe_session_id,
-    } = req.body || {};
-
-    const hasRazorpayFields = Boolean(
-      razorpay_order_id && razorpay_payment_id && razorpay_signature
+      paymentId,
+      lookupId,
+      verifiedAmountPaise
     );
-    if (!orderNumber || (!hasRazorpayFields && !stripe_session_id)) {
-      return res.status(400).json({
-        error: 'Missing required payment verification fields.',
-      });
+    if (!updated) return res.status(404).json({ error: 'Order not found' });
+
+    return res.json({ verified: true, order: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/orders/famgateway-webhook - Server-to-server webhook from FamGateway
+router.post('/famgateway-webhook', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const fgOrderId = String(body.order_id || body.orderNumber || '').trim();
+    if (!fgOrderId) return res.status(400).json({ error: 'order_id required' });
+
+    const fgCheck = await verifyFamGatewayOrder(fgOrderId);
+    if (!fgCheck.isPaid) {
+      return res.status(202).json({ received: true, paid: false });
     }
 
-    let verified = false;
-    let paymentId = '';
-    let verifiedGatewayOrderId = '';
-    let verifiedAmountPaise = null;
+    const paymentId = fgCheck.utr || fgOrderId;
+    const verifiedAmountPaise =
+      fgCheck.paidAmount != null ? Math.round(Number(fgCheck.paidAmount) * 100) : null;
 
-    if (razorpay_order_id && razorpay_payment_id && razorpay_signature) {
-      const secret = process.env.RAZORPAY_KEY_SECRET;
-      if (secret && !secret.includes('xxxx')) {
-        const expected = crypto
-          .createHmac('sha256', secret)
-          .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-          .digest('hex');
-        const sigBuf = Buffer.from(String(razorpay_signature), 'utf8');
-        const expBuf = Buffer.from(expected, 'utf8');
-        verified = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
-        paymentId = razorpay_payment_id;
-        verifiedGatewayOrderId = razorpay_order_id;
-      }
-    } else if (stripe_session_id) {
-      const stripe = getStripe();
-      if (stripe) {
-        const session = await stripe.checkout.sessions.retrieve(stripe_session_id);
-        if (
-          session &&
-          session.payment_status === 'paid' &&
-          (!orderNumber || session.metadata?.orderNumber === orderNumber)
-        ) {
-          verified = true;
-          paymentId = String(session.payment_intent || session.id);
-          verifiedGatewayOrderId = session.id;
-          verifiedAmountPaise = session.amount_total;
-        }
-      }
-    }
-
-    if (!verified || !paymentId) {
-      return res.status(400).json({
-        error: 'Gateway payment verification failed. Order cannot be confirmed without paid gateway proof.',
-      });
-    }
-
-    const assertOrderMatchesGateway = (orderTotal, gatewayOrderId) => {
-      if (gatewayOrderId && verifiedGatewayOrderId && gatewayOrderId !== verifiedGatewayOrderId) {
-        throw new Error('Gateway order ID mismatch.');
-      }
-      if (verifiedAmountPaise != null && verifiedAmountPaise !== Math.round(Number(orderTotal) * 100)) {
-        throw new Error('Gateway payment amount mismatch.');
-      }
-    };
-
-    const nowIso = new Date().toISOString();
-
-    if (isSupabaseDbReady()) {
-      const sb = getSupabaseAdmin();
-      const { data: existing } = await sb
-        .from('allie_orders')
-        .select('*')
-        .eq('order_number', orderNumber)
-        .maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Order not found' });
-      assertOrderMatchesGateway(existing.total, existing.gateway_order_id);
-
-      const wasPaid = existing.payment_status === 'paid';
-      const nextStatus = existing.order_status === 'pending' ? 'processing' : existing.order_status;
-      const nextHistory = [
-        ...(existing.status_history || []),
-        {
-          status: nextStatus,
-          note: `Payment verified (${paymentId}). Queued for processing.`,
-          updatedAt: nowIso,
-          updatedBy: 'payment-gateway',
-        },
-      ];
-
-      const { data: updated, error } = await sb
-        .from('allie_orders')
-        .update({
-          payment_status: 'paid',
-          payment_id: paymentId,
-          order_status: nextStatus,
-          status_history: nextHistory,
-          updated_at: nowIso,
-        })
-        .eq('id', existing.id)
-        .select('*')
-        .single();
-      if (error) throw new Error(error.message);
-
-      if (!wasPaid) {
-        await decrementProductStock(existing.items);
-      }
-
-      await syncOrderToUserProfile({
-        userId: existing.user_id,
-        customerEmail: existing.customer_email,
-        saveToProfile: false,
-      });
-
-      return res.json({ verified: true, order: mapOrderFromDb(updated) });
-    }
-
-    if (isDbConnected()) {
-      const existing = await Order.findOne({ orderNumber });
-      if (!existing) return res.status(404).json({ error: 'Order not found' });
-      assertOrderMatchesGateway(existing.total, existing.gatewayOrderId);
-
-      const wasPaid = existing.paymentStatus === 'paid';
-      existing.paymentStatus = 'paid';
-      existing.paymentId = paymentId;
-      if (existing.orderStatus === 'pending') existing.orderStatus = 'processing';
-      existing.statusHistory = [
-        ...(existing.statusHistory || []),
-        {
-          status: existing.orderStatus,
-          note: `Payment verified (${paymentId}). Queued for processing.`,
-          updatedAt: nowIso,
-          updatedBy: 'payment-gateway',
-        },
-      ];
-      await existing.save();
-
-      if (!wasPaid) {
-        await decrementProductStock(existing.items);
-      }
-
-      await syncOrderToUserProfile({
-        userId: existing.userId,
-        customerEmail: existing.customerEmail,
-        saveToProfile: false,
-      });
-
-      return res.json({ verified: true, order: existing });
-    }
-
-    const db = readLocalDb();
-    const idx = db.orders.findIndex((o) => o.orderNumber === orderNumber);
-    if (idx === -1) return res.status(404).json({ error: 'Order not found' });
-    assertOrderMatchesGateway(db.orders[idx].total, db.orders[idx].gatewayOrderId);
-
-    const wasPaid = db.orders[idx].paymentStatus === 'paid';
-    const nextStatus =
-      db.orders[idx].orderStatus === 'pending' ? 'processing' : db.orders[idx].orderStatus;
-    db.orders[idx].paymentStatus = 'paid';
-    db.orders[idx].paymentId = paymentId;
-    db.orders[idx].orderStatus = nextStatus;
-    db.orders[idx].statusHistory = [
-      ...(db.orders[idx].statusHistory || []),
-      {
-        status: nextStatus,
-        note: `Payment verified (${paymentId}). Queued for processing.`,
-        updatedAt: nowIso,
-        updatedBy: 'payment-gateway',
-      },
-    ];
-    writeLocalDb(db);
-
-    if (!wasPaid) {
-      await decrementProductStock(db.orders[idx].items);
-    }
-
-    await syncOrderToUserProfile({
-      userId: db.orders[idx].userId,
-      customerEmail: db.orders[idx].customerEmail,
-      saveToProfile: false,
-    });
-
-    res.json({ verified: true, order: db.orders[idx] });
+    const updated = await markOrderPaidInDb(
+      fgOrderId,
+      paymentId,
+      fgOrderId,
+      verifiedAmountPaise
+    );
+    res.json({ received: true, paid: Boolean(updated), orderNumber: updated?.orderNumber || fgOrderId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

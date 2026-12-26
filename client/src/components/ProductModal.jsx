@@ -98,7 +98,7 @@ export default function ProductModal({ product, onClose }) {
 
             <div className="trust-strip">
               <span>
-                <ShieldCheck size={14} color="var(--green)" /> Razorpay Secured
+                <ShieldCheck size={14} color="var(--green)" /> Instant UPI Verified
               </span>
               <span>
                 <Truck size={14} color="var(--green)" /> Free Shipping

@@ -25,14 +25,11 @@ router.get('/health', (_req, res) => {
       process.env.SUPABASE_URL && !process.env.SUPABASE_URL.includes('your-project-id')
     ),
     gateways: {
-      razorpay: Boolean(
-        process.env.RAZORPAY_KEY_ID &&
-          process.env.RAZORPAY_KEY_SECRET &&
-          !process.env.RAZORPAY_KEY_ID.includes('xxxxx')
+      famgateway: Boolean(
+        process.env.FAMGATEWAY_API_KEY && !process.env.FAMGATEWAY_API_KEY.includes('your-')
       ),
-      stripe: Boolean(
-        process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes('xxxxx')
-      ),
+      razorpay: false,
+      stripe: false,
     },
     timestamp: new Date().toISOString(),
   });

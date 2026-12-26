@@ -20,13 +20,15 @@ export default function Checkout() {
     state: user?.defaultAddress?.state || '',
     postalCode: user?.defaultAddress?.postalCode || '',
     country: user?.defaultAddress?.country || 'India',
-    paymentMethod: 'razorpay',
+    paymentMethod: 'famgateway',
     saveToProfile: true,
   });
 
-  const [gateways, setGateways] = useState({ razorpay: true, stripe: true });
+  const [gateways, setGateways] = useState({ famgateway: true });
   const [loading, setLoading] = useState(false);
-  const [verifyingStripe, setVerifyingStripe] = useState(false);
+  const [verifyingReturn, setVerifyingReturn] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState(null);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
@@ -38,10 +40,10 @@ export default function Checkout() {
       .catch(() => {});
   }, []);
 
-  // Verify Stripe Checkout return strictly via backend session retrieval
+  // Verify FamGateway return URL (?order=...&gateway=famgateway)
   useEffect(() => {
     const orderNum = searchParams.get('order');
-    const sessionId = searchParams.get('session_id');
+    const gatewayParam = searchParams.get('gateway');
     const cancelled = searchParams.get('cancelled');
 
     if (cancelled) {
@@ -49,24 +51,57 @@ export default function Checkout() {
       return;
     }
 
-    if (orderNum && sessionId) {
-      setVerifyingStripe(true);
+    if (orderNum && gatewayParam === 'famgateway') {
+      setVerifyingReturn(true);
       apiFetch('/orders/verify-payment', {
         method: 'POST',
-        body: JSON.stringify({ orderNumber: orderNum, stripe_session_id: sessionId }),
+        body: JSON.stringify({ orderNumber: orderNum }),
       })
         .then((res) => {
-          clearCart();
-          setConfirmedOrder(res.order);
-          refreshUser();
-          showToast('Gateway payment verified. Order confirmed!');
+          if (res.verified && res.order) {
+            clearCart();
+            setConfirmedOrder(res.order);
+            refreshUser();
+            showToast('UPI payment verified. Order confirmed!');
+          } else {
+            setError(
+              `Payment for ${orderNum} is still pending verification. Complete UPI payment and check again.`
+            );
+          }
         })
         .catch((err) => {
           setError(err.message || 'Gateway payment verification failed.');
         })
-        .finally(() => setVerifyingStripe(false));
+        .finally(() => setVerifyingReturn(false));
     }
   }, [searchParams]);
+
+  // Auto-poll FamGateway every 4 seconds while waiting for UPI payment
+  useEffect(() => {
+    if (!pendingPayment || confirmedOrder) return undefined;
+    const interval = window.setInterval(async () => {
+      try {
+        const res = await apiFetch('/orders/verify-payment', {
+          method: 'POST',
+          body: JSON.stringify({
+            orderNumber: pendingPayment.order.orderNumber,
+            gatewayOrderId: pendingPayment.gateway.gatewayOrderId,
+          }),
+        });
+        if (res.verified && res.order) {
+          window.clearInterval(interval);
+          setPendingPayment(null);
+          clearCart();
+          setConfirmedOrder(res.order);
+          refreshUser();
+          showToast('UPI payment verified! Order confirmed.');
+        }
+      } catch {
+        // Keep polling silently until paid or user cancels
+      }
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, [pendingPayment, confirmedOrder]);
 
   useEffect(() => {
     if (!user) return;
@@ -86,15 +121,33 @@ export default function Checkout() {
   const shippingFee = 0;
   const total = subtotal;
 
-  const loadRazorpayScript = () =>
-    new Promise((resolve) => {
-      if (window.Razorpay) return resolve(true);
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
+  const handleVerifyPendingPayment = async () => {
+    if (!pendingPayment) return;
+    setCheckingPayment(true);
+    setError('');
+    try {
+      const res = await apiFetch('/orders/verify-payment', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderNumber: pendingPayment.order.orderNumber,
+          gatewayOrderId: pendingPayment.gateway.gatewayOrderId,
+        }),
+      });
+      if (res.verified && res.order) {
+        setPendingPayment(null);
+        clearCart();
+        setConfirmedOrder(res.order);
+        refreshUser();
+        showToast('UPI payment verified! Order confirmed.');
+      } else {
+        showToast('Waiting for UPI confirmation. If you just paid, retry in a few seconds.');
+      }
+    } catch (err) {
+      setError(err.message || 'Verification failed.');
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -115,70 +168,15 @@ export default function Checkout() {
             country: form.country,
           },
           items,
-          paymentMethod: form.paymentMethod,
+          paymentMethod: 'famgateway',
           saveToProfile: form.saveToProfile,
         }),
       });
 
       const { order, gateway } = res;
-
-      if (gateway.mode === 'stripe' && gateway.stripeUrl) {
-        window.location.href = gateway.stripeUrl;
-        return;
-      }
-
-      const rzpKey = gateway.razorpayKeyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
-      if (gateway.mode === 'razorpay' && rzpKey && !rzpKey.includes('xxxx')) {
-        const loaded = await loadRazorpayScript();
-        if (!loaded || !window.Razorpay) {
-          throw new Error('Failed to load Razorpay Checkout SDK.');
-        }
-        const rzp = new window.Razorpay({
-          key: rzpKey,
-          amount: Math.round(order.total * 100),
-          currency: 'INR',
-          name: 'ALLIE Footwear',
-          description: `Order ${order.orderNumber}`,
-          order_id: gateway.gatewayOrderId,
-          handler: async (response) => {
-            try {
-              const verified = await apiFetch('/orders/verify-payment', {
-                method: 'POST',
-                body: JSON.stringify({
-                  orderNumber: order.orderNumber,
-                  ...response,
-                }),
-              });
-              clearCart();
-              setConfirmedOrder(verified.order);
-              refreshUser();
-              showToast('Payment verified. Order confirmed.');
-            } catch (verifyErr) {
-              setError(verifyErr.message || 'Payment verification failed.');
-            }
-          },
-          modal: {
-            ondismiss: () => {
-              setError(
-                `Payment window closed. Order ${order.orderNumber} is not confirmed until gateway payment is completed.`
-              );
-            },
-          },
-          prefill: {
-            name: form.customerName,
-            email: form.customerEmail,
-            contact: form.customerPhone,
-          },
-          theme: { color: '#18ff6d' },
-        });
-        rzp.on('payment.failed', (resp) => {
-          const reason =
-            resp?.error?.description || resp?.error?.reason || 'Payment failed at gateway.';
-          setError(`Payment failed: ${reason}`);
-          showToast('Payment failed.');
-        });
-        rzp.open();
-        setLoading(false);
+      if (gateway?.mode === 'famgateway') {
+        setPendingPayment({ order, gateway });
+        showToast('UPI QR ready — scan or open your UPI app to pay.');
         return;
       }
 
@@ -192,7 +190,7 @@ export default function Checkout() {
     }
   };
 
-  if (verifyingStripe) {
+  if (verifyingReturn) {
     return (
       <div className="page-wrap">
         <SEO title="Verifying Payment | ALLIE Footwear" canonicalPath="/checkout" />
@@ -242,7 +240,89 @@ export default function Checkout() {
     );
   }
 
-  const noGatewayConfigured = !gateways.razorpay && !gateways.stripe;
+  if (pendingPayment) {
+    const { order, gateway } = pendingPayment;
+    const qrImage =
+      gateway.qrUrl ||
+      (gateway.upiIntent
+        ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(gateway.upiIntent)}`
+        : '');
+
+    return (
+      <div className="page-wrap">
+        <SEO title="Complete UPI Payment | ALLIE" canonicalPath="/checkout" />
+        <div className="glass-panel" style={{ maxWidth: 560, margin: 'auto', textAlign: 'center' }}>
+          <div className="section-label">FAMGATEWAY · INSTANT UPI</div>
+          <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 30, marginBottom: 6 }}>
+            Pay Rs. {Number(gateway.payableAmount || order.total).toLocaleString('en-IN')}
+          </h1>
+          <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 18 }}>
+            Order <strong>{order.orderNumber}</strong> · Auto-checking payment status every 4 seconds
+          </p>
+
+          {qrImage && (
+            <div
+              style={{
+                background: '#ffffff',
+                padding: 16,
+                borderRadius: 18,
+                width: 'fit-content',
+                margin: '0 auto 16px',
+                border: '1px solid var(--line)',
+              }}
+            >
+              <img
+                src={qrImage}
+                alt="FamGateway UPI QR Code"
+                style={{ width: 220, height: 220, display: 'block', objectFit: 'contain' }}
+              />
+            </div>
+          )}
+
+          {gateway.upiId && (
+            <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>
+              UPI ID: <code>{gateway.upiId}</code>
+            </p>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
+            {gateway.upiIntent && (
+              <a href={gateway.upiIntent} className="btn btn-primary">
+                Open UPI App →
+              </a>
+            )}
+            {gateway.checkoutUrl && (
+              <a href={gateway.checkoutUrl} target="_blank" rel="noreferrer" className="btn">
+                Open FamGateway Page
+              </a>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={checkingPayment}
+              onClick={handleVerifyPendingPayment}
+            >
+              <CheckCircle2 size={15} />
+              {checkingPayment ? 'Checking...' : "I've Paid · Verify Now"}
+            </button>
+          </div>
+
+          {error && <p style={{ color: '#ff8aa0', fontSize: 13, marginBottom: 10 }}>{error}</p>}
+
+          <button
+            type="button"
+            className="btn"
+            style={{ fontSize: 12 }}
+            onClick={() => setPendingPayment(null)}
+          >
+            ← Back to Checkout Details
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const noGatewayConfigured = !gateways.famgateway;
 
   return (
     <div className="page-wrap">
@@ -282,10 +362,10 @@ export default function Checkout() {
         >
           <AlertTriangle size={22} color="var(--gold)" />
           <div style={{ fontSize: 13, lineHeight: 1.6 }}>
-            <strong style={{ color: 'var(--gold)' }}>Payment Gateway Not Configured:</strong> Orders
-            can only be confirmed after a verified Razorpay or Stripe gateway payment. Add your
-            Razorpay/Stripe keys in <code>server/.env</code> and <code>client/.env</code> to enable
-            live checkout.
+            <strong style={{ color: 'var(--gold)' }}>FamGateway Not Configured:</strong> Orders
+            can only be confirmed after a verified FamGateway UPI payment. Add your{' '}
+            <code>FAMGATEWAY_API_KEY</code> in <code>server/.env</code> (and Vercel Environment
+            Variables) to enable live UPI checkout.
           </div>
         </div>
       )}
@@ -393,14 +473,9 @@ export default function Checkout() {
                 value={form.paymentMethod}
                 onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
               >
-                <option value="razorpay">
-                  Razorpay — UPI, Cards, NetBanking &amp; Wallets
+                <option value="famgateway">
+                  FamGateway — Instant UPI &amp; QR (0% Fee)
                 </option>
-                {gateways.stripe && (
-                  <option value="stripe">
-                    Stripe International — Cards &amp; Apple Pay
-                  </option>
-                )}
               </select>
             </div>
 
@@ -436,7 +511,7 @@ export default function Checkout() {
                 <Lock size={13} color="var(--green)" /> 256-bit SSL Encrypted
               </span>
               <span>
-                <ShieldCheck size={13} color="var(--green)" /> UPI / Cards / NetBanking
+                <ShieldCheck size={13} color="var(--green)" /> Instant UPI &amp; QR Verified
               </span>
             </div>
           </form>

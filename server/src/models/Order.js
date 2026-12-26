@@ -30,8 +30,8 @@ const orderSchema = new mongoose.Schema(
     currency: { type: String, default: 'INR' },
     paymentMethod: {
       type: String,
-      enum: ['razorpay', 'stripe', 'demo'],
-      default: 'razorpay',
+      enum: ['famgateway', 'razorpay', 'stripe', 'demo'],
+      default: 'famgateway',
     },
     paymentStatus: {
       type: String,
