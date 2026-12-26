@@ -32,7 +32,8 @@ export default function Orders() {
 
   const visibleOrders = orders.filter((o) => {
     if (filter === 'all') return true;
-    if (filter === 'unpaid') return o.paymentStatus !== 'paid';
+    if (filter === 'unpaid') return o.paymentStatus !== 'paid' && o.paymentStatus !== 'refunded';
+    if (filter === 'refunded') return o.paymentStatus === 'refunded';
     return o.orderStatus === filter;
   });
 
@@ -104,6 +105,7 @@ export default function Orders() {
                 ['shipped', 'Shipped'],
                 ['delivered', 'Delivered'],
                 ['unpaid', 'Awaiting Payment'],
+                ['refunded', 'Refunded'],
                 ['cancelled', 'Cancelled'],
               ].map(([key, label]) => (
                 <button
@@ -159,9 +161,9 @@ export default function Orders() {
                           </span>
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                          {new Date(o.createdAt).toLocaleString()} · Gateway:{' '}
-                          {o.paymentMethod?.toUpperCase()}
-                          {o.paymentId ? ` · Ref: ${o.paymentId}` : ''}
+                          {new Date(o.createdAt).toLocaleString()} · Method:{' '}
+                          {o.paymentMethod === 'famgateway' ? 'UPI' : o.paymentMethod?.toUpperCase()}
+                          {o.paymentId ? ` · Txn ID: ${o.paymentId}` : ''}
                         </div>
                       </div>
 

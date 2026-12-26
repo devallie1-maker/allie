@@ -20,7 +20,7 @@ function getFamGatewayConfig() {
 
 async function verifyFamGatewayOrder(fgOrderId) {
   const fg = getFamGatewayConfig();
-  if (!fg) throw new Error('FamGateway is not configured on the server.');
+  if (!fg) throw new Error('UPI payment gateway is not configured on the server.');
 
   const verifyUrl = `${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`;
   let resp = await fetch(verifyUrl, {
@@ -111,7 +111,7 @@ async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId,
         status: nextStatus,
         note: `Payment verified (${paymentId}). Queued for processing.`,
         updatedAt: nowIso,
-        updatedBy: 'famgateway',
+        updatedBy: 'upi-gateway',
       },
     ];
 
@@ -157,7 +157,7 @@ async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId,
         status: existing.orderStatus,
         note: `Payment verified (${paymentId}). Queued for processing.`,
         updatedAt: nowIso,
-        updatedBy: 'famgateway',
+        updatedBy: 'upi-gateway',
       },
     ];
     await existing.save();
@@ -208,6 +208,58 @@ async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId,
   });
 
   return db.orders[idx];
+}
+
+async function restoreProductStock(items = []) {
+  if (!items.length) return;
+
+  if (isSupabaseDbReady()) {
+    const sb = getSupabaseAdmin();
+    for (const item of items) {
+      const qty = Math.max(1, Number(item.quantity || 1));
+      const { data: prod } = await sb
+        .from('allie_products')
+        .select('id, stock')
+        .or(`id.eq.${item.productId},name.eq.${item.name}`)
+        .limit(1)
+        .maybeSingle();
+      if (prod) {
+        await sb
+          .from('allie_products')
+          .update({ stock: Number(prod.stock || 0) + qty })
+          .eq('id', prod.id);
+      }
+    }
+    return;
+  }
+
+  if (isDbConnected()) {
+    for (const item of items) {
+      const qty = Math.max(1, Number(item.quantity || 1));
+      if (item.productId && String(item.productId).match(/^[0-9a-fA-F]{24}$/)) {
+        const prod = await Product.findById(item.productId);
+        if (prod) {
+          prod.stock = Number(prod.stock || 0) + qty;
+          await prod.save();
+        }
+      }
+    }
+    return;
+  }
+
+  const db = readLocalDb();
+  let changed = false;
+  for (const item of items) {
+    const qty = Math.max(1, Number(item.quantity || 1));
+    const idx = (db.products || []).findIndex(
+      (p) => p._id === item.productId || p.name === item.name
+    );
+    if (idx !== -1) {
+      db.products[idx].stock = Number(db.products[idx].stock || 0) + qty;
+      changed = true;
+    }
+  }
+  if (changed) writeLocalDb(db);
 }
 
 async function decrementProductStock(items = []) {
@@ -343,7 +395,7 @@ router.post('/', optionalAuth, async (req, res) => {
     }
 
     if (paymentMethod !== 'famgateway') {
-      return res.status(400).json({ error: 'Only FamGateway UPI is enabled right now.' });
+      return res.status(400).json({ error: 'Only UPI checkout is enabled right now.' });
     }
 
     let verifiedItems;
@@ -368,7 +420,7 @@ router.post('/', optionalAuth, async (req, res) => {
     if (!fg) {
       return res.status(503).json({
         error:
-          'FamGateway is not configured. Add FAMGATEWAY_API_KEY in server/.env to enable UPI checkout.',
+          'UPI payment gateway is not configured on the server. Add your gateway API key to enable live checkout.',
         code: 'GATEWAY_NOT_CONFIGURED',
       });
     }
@@ -401,7 +453,7 @@ router.post('/', optionalAuth, async (req, res) => {
           fgRaw?.message ||
           fgRaw?.error ||
           fgData?.message ||
-          'Failed to create FamGateway UPI order.',
+          'Failed to create UPI payment order.',
       });
     }
 
@@ -815,6 +867,158 @@ router.patch('/:id', requireSuperAdmin, async (req, res) => {
     await syncOrderToUserProfile({
       userId: db.orders[idx].userId,
       customerEmail: db.orders[idx].customerEmail,
+      saveToProfile: false,
+    });
+
+    res.json(db.orders[idx]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/orders/:id/refund - Issue refund, restore stock, and sync customer profile (Super Admin)
+router.post('/:id/refund', requireSuperAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { refundAmount, refundReason = 'Refund issued by Super Admin', refundReference = '' } =
+      req.body || {};
+    const nowIso = new Date().toISOString();
+
+    const buildRefundNote = (orderTotal) => {
+      const amt = Number(refundAmount || orderTotal || 0);
+      const refPart = refundReference ? ` · Refund Ref: ${refundReference}` : '';
+      return `Refunded Rs. ${amt.toLocaleString('en-IN')}${refPart} · Reason: ${refundReason}`;
+    };
+
+    if (isSupabaseDbReady()) {
+      const sb = getSupabaseAdmin();
+      const { data: existing } = await sb
+        .from('allie_orders')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (!existing) return res.status(404).json({ error: 'Order not found' });
+
+      const amt = Number(refundAmount || existing.total || 0);
+      if (amt <= 0 || amt > Number(existing.total || 0)) {
+        return res.status(400).json({ error: 'Invalid refund amount.' });
+      }
+
+      const wasPaid = existing.payment_status === 'paid';
+      const refundNote = buildRefundNote(existing.total);
+      const nextHistory = [
+        ...(existing.status_history || []),
+        {
+          status: 'refunded',
+          note: refundNote,
+          updatedAt: nowIso,
+          updatedBy: req.user.email,
+        },
+      ];
+      const nextAdminNotes = existing.admin_notes
+        ? `${existing.admin_notes}\n[REFUND ${nowIso}] ${refundNote}`
+        : `[REFUND ${nowIso}] ${refundNote}`;
+
+      const { data: updated, error } = await sb
+        .from('allie_orders')
+        .update({
+          payment_status: 'refunded',
+          order_status: 'cancelled',
+          admin_notes: nextAdminNotes,
+          status_history: nextHistory,
+          updated_at: nowIso,
+        })
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+
+      if (wasPaid) await restoreProductStock(existing.items);
+
+      await syncOrderToUserProfile({
+        userId: existing.user_id,
+        customerEmail: existing.customer_email,
+        saveToProfile: false,
+      });
+
+      return res.json(mapOrderFromDb(updated));
+    }
+
+    if (isDbConnected()) {
+      const order = await Order.findById(id);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+
+      const amt = Number(refundAmount || order.total || 0);
+      if (amt <= 0 || amt > Number(order.total || 0)) {
+        return res.status(400).json({ error: 'Invalid refund amount.' });
+      }
+
+      const wasPaid = order.paymentStatus === 'paid';
+      const refundNote = buildRefundNote(order.total);
+      order.paymentStatus = 'refunded';
+      order.orderStatus = 'cancelled';
+      order.adminNotes = order.adminNotes
+        ? `${order.adminNotes}\n[REFUND ${nowIso}] ${refundNote}`
+        : `[REFUND ${nowIso}] ${refundNote}`;
+      order.statusHistory = [
+        ...(order.statusHistory || []),
+        {
+          status: 'refunded',
+          note: refundNote,
+          updatedAt: nowIso,
+          updatedBy: req.user.email,
+        },
+      ];
+      await order.save();
+
+      if (wasPaid) await restoreProductStock(order.items);
+
+      await syncOrderToUserProfile({
+        userId: order.userId,
+        customerEmail: order.customerEmail,
+        saveToProfile: false,
+      });
+
+      return res.json(order);
+    }
+
+    const db = readLocalDb();
+    const idx = (db.orders || []).findIndex((o) => o._id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Order not found' });
+
+    const existing = db.orders[idx];
+    const amt = Number(refundAmount || existing.total || 0);
+    if (amt <= 0 || amt > Number(existing.total || 0)) {
+      return res.status(400).json({ error: 'Invalid refund amount.' });
+    }
+
+    const wasPaid = existing.paymentStatus === 'paid';
+    const refundNote = buildRefundNote(existing.total);
+    db.orders[idx] = {
+      ...existing,
+      paymentStatus: 'refunded',
+      orderStatus: 'cancelled',
+      adminNotes: existing.adminNotes
+        ? `${existing.adminNotes}\n[REFUND ${nowIso}] ${refundNote}`
+        : `[REFUND ${nowIso}] ${refundNote}`,
+      statusHistory: [
+        ...(existing.statusHistory || []),
+        {
+          status: 'refunded',
+          note: refundNote,
+          updatedAt: nowIso,
+          updatedBy: req.user.email,
+        },
+      ],
+      updatedAt: nowIso,
+    };
+    writeLocalDb(db);
+
+    if (wasPaid) await restoreProductStock(existing.items);
+
+    await syncOrderToUserProfile({
+      userId: existing.userId,
+      customerEmail: existing.customerEmail,
       saveToProfile: false,
     });
 

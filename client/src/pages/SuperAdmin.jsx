@@ -90,6 +90,12 @@ export default function SuperAdmin() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [orderDraft, setOrderDraft] = useState(null);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [refundForm, setRefundForm] = useState({
+    refundAmount: '',
+    refundReference: '',
+    refundReason: 'Customer requested refund',
+  });
+  const [refundingOrder, setRefundingOrder] = useState(false);
 
   // User search & inspector
   const [userSearch, setUserSearch] = useState('');
@@ -573,6 +579,42 @@ export default function SuperAdmin() {
       trackingCode: order.trackingCode || '',
       adminNotes: order.adminNotes || '',
     });
+    setRefundForm({
+      refundAmount: String(order.total || ''),
+      refundReference: '',
+      refundReason: 'Customer requested refund',
+    });
+  };
+
+  const handleIssueRefund = async (orderId) => {
+    if (!orderId) return;
+    if (!window.confirm('Issue refund, mark order cancelled/refunded, and restore product stock?')) {
+      return;
+    }
+    setRefundingOrder(true);
+    try {
+      const updated = await apiFetch(`/orders/${orderId}/refund`, {
+        method: 'POST',
+        body: JSON.stringify({
+          refundAmount: Number(refundForm.refundAmount || 0),
+          refundReference: refundForm.refundReference,
+          refundReason: refundForm.refundReason,
+        }),
+      });
+      setSelectedOrder(updated);
+      setOrderDraft({
+        orderStatus: updated.orderStatus,
+        paymentStatus: updated.paymentStatus,
+        trackingCode: updated.trackingCode || '',
+        adminNotes: updated.adminNotes || '',
+      });
+      showToast(`Refund recorded for ${updated.orderNumber}. Stock & profile synced.`);
+      loadAll(false);
+    } catch (err) {
+      showToast(err.message || 'Refund failed.');
+    } finally {
+      setRefundingOrder(false);
+    }
   };
 
   const handleSaveOrderInspector = async (e) => {
@@ -718,7 +760,10 @@ export default function SuperAdmin() {
     if (orderSearch.trim()) {
       const q = orderSearch.trim().toLowerCase();
       return (
+        (o._id || '').toLowerCase().includes(q) ||
         (o.orderNumber || '').toLowerCase().includes(q) ||
+        (o.paymentId || '').toLowerCase().includes(q) ||
+        (o.gatewayOrderId || '').toLowerCase().includes(q) ||
         (o.customerName || '').toLowerCase().includes(q) ||
         (o.customerEmail || '').toLowerCase().includes(q) ||
         (o.trackingCode || '').toLowerCase().includes(q)
@@ -726,6 +771,9 @@ export default function SuperAdmin() {
     }
     return true;
   });
+
+  const refundedOrders = orders.filter((o) => o.paymentStatus === 'refunded');
+  const paidOrdersForRefund = orders.filter((o) => o.paymentStatus === 'paid');
 
   const filteredUsers = users.filter((u) => {
     if (!userSearch.trim()) return true;
@@ -847,6 +895,12 @@ export default function SuperAdmin() {
           </strong>
         </div>
         <div className="stat-card">
+          <small>Refunded ({stats.refundedCount || 0})</small>
+          <strong style={{ color: '#c62828' }}>
+            Rs. {Number(stats.refundedRevenue || 0).toLocaleString('en-IN')}
+          </strong>
+        </div>
+        <div className="stat-card">
           <small>Orders Received</small>
           <strong>{stats.orders || 0}</strong>
         </div>
@@ -869,6 +923,7 @@ export default function SuperAdmin() {
         {[
           ['overview', 'Overview'],
           ['orders', `Orders (${orders.length})`],
+          ['refunds', `Refunds (${refundedOrders.length})`],
           ['products', `Products (${products.length})`],
           ['layout', 'Storefront Layout'],
           ['users', `Customers (${users.length})`],
@@ -1128,7 +1183,7 @@ export default function SuperAdmin() {
               <input
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
-                placeholder="Search order #, customer, email..."
+                placeholder="Search order #, txn ID, gateway ID, email..."
                 style={{
                   padding: '10px 14px',
                   borderRadius: 12,
@@ -1148,11 +1203,11 @@ export default function SuperAdmin() {
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Order #</th>
+                  <th>Order &amp; IDs</th>
                   <th>Customer</th>
                   <th>Items</th>
                   <th>Total</th>
-                  <th>Payment</th>
+                  <th>Payment &amp; Txn ID</th>
                   <th>Fulfillment</th>
                   <th>Tracking</th>
                   <th>Inspect</th>
@@ -1163,6 +1218,14 @@ export default function SuperAdmin() {
                   <tr key={o._id}>
                     <td>
                       <strong>{o.orderNumber}</strong>
+                      <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                        DB: <code>{o._id}</code>
+                      </div>
+                      {o.gatewayOrderId && (
+                        <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                          GW: <code>{o.gatewayOrderId}</code>
+                        </div>
+                      )}
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>
                         {new Date(o.createdAt).toLocaleString()}
                       </div>
@@ -1180,8 +1243,24 @@ export default function SuperAdmin() {
                     <td style={{ fontWeight: 700 }}>
                       Rs. {Number(o.total).toLocaleString('en-IN')}
                     </td>
-                    <td style={{ color: o.paymentStatus === 'paid' ? 'var(--green)' : 'var(--gold)' }}>
-                      {o.paymentMethod?.toUpperCase()} ({o.paymentStatus})
+                    <td>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color:
+                            o.paymentStatus === 'paid'
+                              ? 'var(--green)'
+                              : o.paymentStatus === 'refunded'
+                                ? '#ff8aa0'
+                                : 'var(--gold)',
+                        }}
+                      >
+                        {(o.paymentMethod === 'famgateway' ? 'UPI' : o.paymentMethod?.toUpperCase())} (
+                        {o.paymentStatus})
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                        Txn: <code>{o.paymentId || 'Pending'}</code>
+                      </div>
                     </td>
                     <td>
                       <select
@@ -1217,6 +1296,144 @@ export default function SuperAdmin() {
                   <tr>
                     <td colSpan={8} style={{ color: 'var(--muted)', textAlign: 'center', padding: 28 }}>
                       No matching orders found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* REFUNDS TAB */}
+      {tab === 'refunds' && (
+        <div style={{ display: 'grid', gap: 24 }}>
+          <div className="stat-grid">
+            <div className="stat-card">
+              <small>Refunded Orders</small>
+              <strong>{refundedOrders.length}</strong>
+            </div>
+            <div className="stat-card">
+              <small>Total Refunded Value</small>
+              <strong style={{ color: '#c62828' }}>
+                Rs. {Number(stats.refundedRevenue || 0).toLocaleString('en-IN')}
+              </strong>
+            </div>
+            <div className="stat-card">
+              <small>Paid Orders Eligible for Refund</small>
+              <strong style={{ color: 'var(--green)' }}>{paidOrdersForRefund.length}</strong>
+            </div>
+          </div>
+
+          <div className="glass-panel admin-table-wrap">
+            <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 20, marginBottom: 14 }}>
+              Refunded Orders Log
+            </h2>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Order &amp; IDs</th>
+                  <th>Customer</th>
+                  <th>Transaction / UTR</th>
+                  <th>Amount</th>
+                  <th>Refund Details</th>
+                  <th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody>
+                {refundedOrders.map((o) => {
+                  const lastRefund = [...(o.statusHistory || [])]
+                    .reverse()
+                    .find((h) => h.status === 'refunded');
+                  return (
+                    <tr key={o._id}>
+                      <td>
+                        <strong>{o.orderNumber}</strong>
+                        <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                          GW: <code>{o.gatewayOrderId || '—'}</code>
+                        </div>
+                      </td>
+                      <td>
+                        <strong>{o.customerName}</strong>
+                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>{o.customerEmail}</div>
+                      </td>
+                      <td>
+                        <code>{o.paymentId || '—'}</code>
+                      </td>
+                      <td style={{ fontWeight: 700, color: '#c62828' }}>
+                        Rs. {Number(o.total).toLocaleString('en-IN')}
+                      </td>
+                      <td style={{ fontSize: 12, color: 'var(--muted)', maxWidth: 280 }}>
+                        {lastRefund?.note || 'Marked refunded'}
+                      </td>
+                      <td>
+                        <button className="size-chip active" onClick={() => openOrderInspector(o)}>
+                          Inspect
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {refundedOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
+                      No refunded orders yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="glass-panel admin-table-wrap">
+            <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 20, marginBottom: 14 }}>
+              Paid Orders — Issue Refund
+            </h2>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Customer</th>
+                  <th>Transaction / UTR ID</th>
+                  <th>Paid Amount</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paidOrdersForRefund.map((o) => (
+                  <tr key={o._id}>
+                    <td>
+                      <strong>{o.orderNumber}</strong>
+                      <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                        {new Date(o.createdAt).toLocaleString()}
+                      </div>
+                    </td>
+                    <td>
+                      <strong>{o.customerName}</strong>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{o.customerEmail}</div>
+                    </td>
+                    <td>
+                      <code>{o.paymentId || '—'}</code>
+                    </td>
+                    <td style={{ fontWeight: 700, color: 'var(--green)' }}>
+                      Rs. {Number(o.total).toLocaleString('en-IN')}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ minHeight: 34, padding: '0 14px', fontSize: 12, borderColor: 'rgba(255,76,108,0.45)', color: '#c62828' }}
+                        onClick={() => openOrderInspector(o)}
+                      >
+                        Open Refund Panel →
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {paidOrdersForRefund.length === 0 && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
+                      No paid orders available to refund.
                     </td>
                   </tr>
                 )}
@@ -2457,13 +2674,51 @@ export default function SuperAdmin() {
               ×
             </button>
             <div className="section-label">ORDER RECEIVING & DISPATCH</div>
-            <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 28, marginBottom: 6 }}>
+            <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 28, marginBottom: 10 }}>
               {selectedOrder.orderNumber}
             </h2>
-            <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 20 }}>
-              Placed {new Date(selectedOrder.createdAt).toLocaleString()} · Gateway ID:{' '}
-              {selectedOrder.gatewayOrderId || '—'} · Payment ID: {selectedOrder.paymentId || '—'}
-            </p>
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 14,
+                border: '1px solid var(--line)',
+                background: 'rgba(255,255,255,0.6)',
+                fontSize: 12,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: 8,
+                marginBottom: 18,
+              }}
+            >
+              <div>
+                <span style={{ color: 'var(--muted)' }}>Placed:</span>{' '}
+                <strong>{new Date(selectedOrder.createdAt).toLocaleString()}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--muted)' }}>Order DB ID:</span>{' '}
+                <code>{selectedOrder._id}</code>
+              </div>
+              <div>
+                <span style={{ color: 'var(--muted)' }}>Gateway Order ID:</span>{' '}
+                <code>{selectedOrder.gatewayOrderId || '—'}</code>
+              </div>
+              <div>
+                <span style={{ color: 'var(--muted)' }}>Transaction / UTR ID:</span>{' '}
+                <code>{selectedOrder.paymentId || 'Pending'}</code>
+              </div>
+              <div>
+                <span style={{ color: 'var(--muted)' }}>Method:</span>{' '}
+                <strong>
+                  {selectedOrder.paymentMethod === 'famgateway'
+                    ? 'UPI'
+                    : selectedOrder.paymentMethod?.toUpperCase()}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--muted)' }}>Profile ID:</span>{' '}
+                <code>{selectedOrder.userId || 'Guest'}</code>
+              </div>
+            </div>
 
             <div
               style={{
@@ -2649,6 +2904,64 @@ export default function SuperAdmin() {
                 </button>
               </div>
             </form>
+
+            {selectedOrder.paymentStatus !== 'refunded' && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: 16,
+                  borderRadius: 16,
+                  border: '1px solid rgba(198, 40, 40, 0.25)',
+                  background: 'rgba(198, 40, 40, 0.04)',
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 13, color: '#c62828' }}>
+                  Issue Refund &amp; Restore Stock
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                  <div className="field">
+                    <label>Refund Amount (Rs.)</label>
+                    <input
+                      type="number"
+                      value={refundForm.refundAmount}
+                      onChange={(e) =>
+                        setRefundForm((f) => ({ ...f, refundAmount: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Refund UTR / Reference</label>
+                    <input
+                      value={refundForm.refundReference}
+                      onChange={(e) =>
+                        setRefundForm((f) => ({ ...f, refundReference: e.target.value }))
+                      }
+                      placeholder="UTR / Bank Ref"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Reason</label>
+                    <input
+                      value={refundForm.refundReason}
+                      onChange={(e) =>
+                        setRefundForm((f) => ({ ...f, refundReason: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ width: 'fit-content', borderColor: '#c62828', color: '#c62828' }}
+                  disabled={refundingOrder}
+                  onClick={() => handleIssueRefund(selectedOrder._id)}
+                >
+                  {refundingOrder ? 'Processing Refund...' : 'Confirm Refund & Sync Profile'}
+                </button>
+              </div>
+            )}
 
             {selectedOrder.statusHistory?.length > 0 && (
               <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--line)' }}>

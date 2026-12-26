@@ -69,8 +69,8 @@ export function PrivacyPolicyPage() {
         <p>
           When you sign in via Supabase (Google OAuth or Email), place an order, or join
           the ALLIE Signal newsletter, we collect your name, email address, shipping coordinates, and
-          order history. Payment transactions are processed directly via FamGateway UPI
-          and are never stored on ALLIE servers.
+          order history. Payment transactions are processed directly via verified UPI payment
+          gateways and are never stored on ALLIE servers.
         </p>
 
         <h2>2. How We Use Your Data</h2>
@@ -117,7 +117,8 @@ export function TermsPage() {
 
         <h2>2. Orders & Payment</h2>
         <p>
-          Orders are confirmed only upon successful UPI payment verification via FamGateway. We
+          Orders are confirmed only upon successful payment verification via our verified UPI
+          payment gateway. We
           reserve the right to cancel suspected fraudulent or duplicate bot orders.
         </p>
 

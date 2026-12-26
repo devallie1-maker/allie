@@ -44,6 +44,8 @@ function buildDashboardStats({ productsList, ordersList, usersCount, unreadConta
   }
 
   const paidOrders = ordersList.filter((o) => o.paymentStatus === 'paid');
+  const refundedOrders = ordersList.filter((o) => o.paymentStatus === 'refunded');
+  const refundedRevenue = refundedOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
   const avgOrderValue = paidOrders.length ? Math.round(revenue / paidOrders.length) : 0;
 
   const lowStockProducts = productsList
@@ -56,6 +58,8 @@ function buildDashboardStats({ productsList, ordersList, usersCount, unreadConta
       orders: ordersList.length,
       revenue,
       pendingRevenue,
+      refundedRevenue,
+      refundedCount: refundedOrders.length,
       avgOrderValue,
       users: usersCount,
       unreadContacts,

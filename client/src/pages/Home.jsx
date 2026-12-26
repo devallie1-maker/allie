@@ -531,8 +531,8 @@ export default function Home() {
             </div>
             <div className="value-card">
               <small>02 / SECURED</small>
-              <h3>FamGateway UPI</h3>
-              <p>Instant encrypted UPI &amp; QR checkout with automated UTR verification.</p>
+              <h3>Instant UPI</h3>
+              <p>Verified UPI &amp; QR checkout supporting GPay, PhonePe, Paytm, and BHIM.</p>
             </div>
             <div className="value-card">
               <small>03 / DELIVERY</small>

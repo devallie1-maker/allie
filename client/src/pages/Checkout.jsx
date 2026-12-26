@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 import SEO from '../components/SEO';
+import UpiAppLogos from '../components/UpiAppLogos';
 
 export default function Checkout() {
   const { items, subtotal, clearCart, showToast } = useCart();
@@ -247,13 +248,17 @@ export default function Checkout() {
       <div className="page-wrap">
         <SEO title="Complete UPI Payment | ALLIE" canonicalPath="/checkout" />
         <div className="glass-panel" style={{ maxWidth: 560, margin: 'auto', textAlign: 'center' }}>
-          <div className="section-label">FAMGATEWAY · INSTANT UPI</div>
+          <div className="section-label">INSTANT UPI CHECKOUT</div>
           <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 30, marginBottom: 6 }}>
             Pay Rs. {Number(gateway.payableAmount || order.total).toLocaleString('en-IN')}
           </h1>
-          <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 18 }}>
+          <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 14 }}>
             Order <strong>{order.orderNumber}</strong> · Auto-confirms automatically as soon as your UPI payment completes
           </p>
+
+          <div style={{ marginBottom: 16 }}>
+            <UpiAppLogos />
+          </div>
 
           {qrImage && (
             <div
@@ -268,7 +273,7 @@ export default function Checkout() {
             >
               <img
                 src={qrImage}
-                alt="FamGateway UPI QR Code"
+                alt="UPI Payment QR Code"
                 style={{ width: 220, height: 220, display: 'block', objectFit: 'contain' }}
               />
             </div>
@@ -288,7 +293,7 @@ export default function Checkout() {
             )}
             {gateway.checkoutUrl && (
               <a href={gateway.checkoutUrl} target="_blank" rel="noreferrer" className="btn">
-                Open FamGateway Page
+                Open Payment Page
               </a>
             )}
           </div>
@@ -362,10 +367,10 @@ export default function Checkout() {
         >
           <AlertTriangle size={22} color="var(--gold)" />
           <div style={{ fontSize: 13, lineHeight: 1.6 }}>
-            <strong style={{ color: 'var(--gold)' }}>FamGateway Not Configured:</strong> Orders
-            can only be confirmed after a verified FamGateway UPI payment. Add your{' '}
-            <code>FAMGATEWAY_API_KEY</code> in <code>server/.env</code> (and Vercel Environment
-            Variables) to enable live UPI checkout.
+            <strong style={{ color: 'var(--gold)' }}>UPI Gateway Not Configured:</strong> Orders
+            can only be confirmed after a verified UPI gateway payment. Add your gateway API key
+            in <code>server/.env</code> (and Vercel Environment Variables) to enable live UPI
+            checkout.
           </div>
         </div>
       )}
@@ -378,13 +383,7 @@ export default function Checkout() {
           </Link>
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: 28,
-          }}
-        >
+        <div className="checkout-main-grid">
           <form className="glass-panel form-grid" onSubmit={handlePlaceOrder}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 22 }}>
@@ -405,7 +404,7 @@ export default function Checkout() {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="checkout-2col">
               <div className="field">
                 <label>Email</label>
                 <input
@@ -437,7 +436,7 @@ export default function Checkout() {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+            <div className="checkout-3col">
               <div className="field">
                 <label>City</label>
                 <input
@@ -474,9 +473,12 @@ export default function Checkout() {
                 onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
               >
                 <option value="famgateway">
-                  FamGateway — Instant UPI &amp; QR (0% Fee)
+                  Instant UPI &amp; QR (GPay, PhonePe, Paytm, BHIM)
                 </option>
               </select>
+              <div style={{ marginTop: 8 }}>
+                <UpiAppLogos compact />
+              </div>
             </div>
 
             {user && (
