@@ -246,7 +246,26 @@ router.put('/config', async (req, res) => {
   try {
     if (isSupabaseDbReady()) {
       const sb = getSupabaseAdmin();
-      const b = req.body;
+      const b = req.body || {};
+      const layoutPrefix = '__ALLIE_LAYOUT__:';
+      const nextMarquee = Array.isArray(b.marqueeItems)
+        ? b.marqueeItems.map(String).filter((x) => !x.startsWith(layoutPrefix))
+        : [];
+
+      if (b.layoutSettings && typeof b.layoutSettings === 'object') {
+        nextMarquee.push(`${layoutPrefix}${JSON.stringify(b.layoutSettings)}`);
+      } else {
+        const { data: existing } = await sb
+          .from('allie_site_config')
+          .select('marquee_items')
+          .eq('id', 'main')
+          .maybeSingle();
+        const prevLayout = (existing?.marquee_items || []).find(
+          (x) => typeof x === 'string' && x.startsWith(layoutPrefix)
+        );
+        if (prevLayout) nextMarquee.push(prevLayout);
+      }
+
       const { data: updated, error } = await sb
         .from('allie_site_config')
         .upsert({
@@ -256,7 +275,7 @@ router.put('/config', async (req, res) => {
           hero_title: b.heroTitle || 'ALLIE',
           hero_subtitle: b.heroSubtitle || '',
           hero_description: b.heroDescription || '',
-          marquee_items: b.marqueeItems || [],
+          marquee_items: nextMarquee,
           contact_email: b.contactEmail || '',
           dmca_email: b.dmcaEmail || '',
           instagram_url: b.instagramUrl || '',
@@ -281,6 +300,9 @@ router.put('/config', async (req, res) => {
     if (b.dmcaEmail !== undefined) safeConfig.dmcaEmail = String(b.dmcaEmail);
     if (b.instagramUrl !== undefined) safeConfig.instagramUrl = String(b.instagramUrl);
     if (typeof b.countdownEnabled === 'boolean') safeConfig.countdownEnabled = b.countdownEnabled;
+    if (b.layoutSettings && typeof b.layoutSettings === 'object') {
+      safeConfig.layoutSettings = b.layoutSettings;
+    }
 
     if (isDbConnected()) {
       const updated = await SiteConfig.findOneAndUpdate(

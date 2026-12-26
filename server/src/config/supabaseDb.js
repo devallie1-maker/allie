@@ -141,21 +141,37 @@ export const mapSubscriberFromDb = (r) =>
         createdAt: r.created_at,
       };
 
-export const mapConfigFromDb = (r) =>
-  !r
-    ? null
-    : {
-        key: r.id,
-        brandName: r.brand_name,
-        heroEyebrow: r.hero_eyebrow,
-        heroTitle: r.hero_title,
-        heroSubtitle: r.hero_subtitle,
-        heroDescription: r.hero_description,
-        marqueeItems: r.marquee_items || [],
-        contactEmail: r.contact_email,
-        dmcaEmail: r.dmca_email,
-        instagramUrl: r.instagram_url,
-        countdownEnabled: r.countdown_enabled !== false,
-        updatedAt: r.updated_at,
-      };
+export const mapConfigFromDb = (r) => {
+  if (!r) return null;
+  const rawMarquee = Array.isArray(r.marquee_items) ? r.marquee_items : [];
+  const layoutPrefix = '__ALLIE_LAYOUT__:';
+  let layoutSettings = {};
+  const marqueeItems = [];
+  for (const item of rawMarquee) {
+    if (typeof item === 'string' && item.startsWith(layoutPrefix)) {
+      try {
+        layoutSettings = JSON.parse(item.slice(layoutPrefix.length)) || {};
+      } catch {
+        layoutSettings = {};
+      }
+    } else {
+      marqueeItems.push(item);
+    }
+  }
+  return {
+    key: r.id,
+    brandName: r.brand_name,
+    heroEyebrow: r.hero_eyebrow,
+    heroTitle: r.hero_title,
+    heroSubtitle: r.hero_subtitle,
+    heroDescription: r.hero_description,
+    marqueeItems,
+    layoutSettings,
+    contactEmail: r.contact_email,
+    dmcaEmail: r.dmca_email,
+    instagramUrl: r.instagram_url,
+    countdownEnabled: r.countdown_enabled !== false,
+    updatedAt: r.updated_at,
+  };
+};
 

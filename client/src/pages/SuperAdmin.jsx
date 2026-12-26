@@ -1,8 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe, Sliders, Sparkles } from 'lucide-react';
+import {
+  Lock,
+  Shield,
+  RefreshCw,
+  Download,
+  Eye,
+  Radio,
+  Printer,
+  Globe,
+  Sliders,
+  Sparkles,
+  LayoutGrid,
+  Images,
+  Plus,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+} from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { DEFAULT_IMAGE_ADJUST, processStudioImage } from '../lib/imageStudio';
+import { DEFAULT_LAYOUT_SETTINGS, mergeLayoutSettings } from '../lib/layoutDefaults';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import SEO from '../components/SEO';
@@ -90,6 +108,9 @@ export default function SuperAdmin() {
   const [processingImg, setProcessingImg] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiEditing, setAiEditing] = useState(false);
+  const [galleryUrlInput, setGalleryUrlInput] = useState('');
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [uploadingDeptId, setUploadingDeptId] = useState('');
 
   const loadAll = async (silent = false) => {
     try {
@@ -387,6 +408,126 @@ export default function SuperAdmin() {
       showToast(err.message || 'AI image edit failed.');
     } finally {
       setAiEditing(false);
+    }
+  };
+
+  const handleGalleryUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setUploadingGallery(true);
+    try {
+      const uploadedUrls = [];
+      for (const file of files) {
+        const raw = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+          reader.readAsDataURL(file);
+        });
+        const baseName = file.name.replace(/\.[^.]+$/, '') + '-gallery.jpg';
+        const fitted = await processStudioImage(raw, DEFAULT_IMAGE_ADJUST);
+        const res = await apiFetch('/admin/upload', {
+          method: 'POST',
+          body: JSON.stringify({ fileName: baseName, dataUrl: fitted }),
+        });
+        if (res?.url) uploadedUrls.push(res.url);
+      }
+      setProdForm((f) => ({
+        ...f,
+        gallery: Array.from(new Set([...(f.gallery || []), ...uploadedUrls])),
+      }));
+      showToast(`Added ${uploadedUrls.length} image(s) to product gallery.`);
+    } catch (err) {
+      showToast(err.message || 'Gallery upload failed.');
+    } finally {
+      setUploadingGallery(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const url = galleryUrlInput.trim();
+    if (!url) return;
+    setProdForm((f) => ({
+      ...f,
+      gallery: Array.from(new Set([...(f.gallery || []), url])),
+    }));
+    setGalleryUrlInput('');
+  };
+
+  const handleRemoveGalleryImg = (idx) => {
+    setProdForm((f) => ({
+      ...f,
+      gallery: (f.gallery || []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleMoveGalleryImg = (idx, dir) => {
+    setProdForm((f) => {
+      const list = [...(f.gallery || [])];
+      const target = idx + dir;
+      if (target < 0 || target >= list.length) return f;
+      [list[idx], list[target]] = [list[target], list[idx]];
+      return { ...f, gallery: list };
+    });
+  };
+
+  const handleSetMainFromGallery = (idx) => {
+    setProdForm((f) => {
+      const list = [...(f.gallery || [])];
+      const chosen = list[idx];
+      if (!chosen) return f;
+      const nextGallery = list.filter((_, i) => i !== idx);
+      if (f.image && f.image !== chosen) nextGallery.unshift(f.image);
+      return { ...f, image: chosen, gallery: nextGallery };
+    });
+    setRawImageSrc('');
+    setImgPreview('');
+    showToast('Updated main product image.');
+  };
+
+  const layoutDraft = mergeLayoutSettings(config?.layoutSettings);
+
+  const updateLayoutDraft = (patch) => {
+    setConfig((prev) => ({
+      ...(prev || {}),
+      layoutSettings: {
+        ...mergeLayoutSettings(prev?.layoutSettings),
+        ...patch,
+      },
+    }));
+  };
+
+  const updateDepartmentCard = (deptId, patch) => {
+    const current = mergeLayoutSettings(config?.layoutSettings);
+    const nextDepts = current.departments.map((d) => (d.id === deptId ? { ...d, ...patch } : d));
+    updateLayoutDraft({ departments: nextDepts });
+  };
+
+  const handleDepartmentImageUpload = async (deptId, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingDeptId(deptId);
+    try {
+      const raw = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read image'));
+        reader.readAsDataURL(file);
+      });
+      const fitted = await processStudioImage(raw, DEFAULT_IMAGE_ADJUST);
+      const baseName = `${deptId}-${Date.now()}.jpg`;
+      const res = await apiFetch('/admin/upload', {
+        method: 'POST',
+        body: JSON.stringify({ fileName: baseName, dataUrl: fitted }),
+      });
+      updateDepartmentCard(deptId, { image: res.url });
+      showToast('Department image fitted & uploaded. Click Save Layout to publish.');
+    } catch (err) {
+      showToast(err.message || 'Department image upload failed.');
+    } finally {
+      setUploadingDeptId('');
+      e.target.value = '';
     }
   };
 
@@ -729,9 +870,10 @@ export default function SuperAdmin() {
           ['overview', 'Overview'],
           ['orders', `Orders (${orders.length})`],
           ['products', `Products (${products.length})`],
-          ['users', `User Profiles (${users.length})`],
-          ['inquiries', `Notify List & Inquiries (${subscribers.length + contacts.length})`],
-          ['cms', 'Site CMS & SEO'],
+          ['layout', 'Storefront Layout'],
+          ['users', `Customers (${users.length})`],
+          ['inquiries', `Notify & Inquiries (${subscribers.length + contacts.length})`],
+          ['cms', 'Site & SEO'],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -746,6 +888,44 @@ export default function SuperAdmin() {
       {/* OVERVIEW TAB */}
       {tab === 'overview' && (
         <div style={{ display: 'grid', gap: 24 }}>
+          {/* Quick Actions Bar */}
+          <div className="glass-panel" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div className="section-label" style={{ marginBottom: 4 }}>QUICK COMMANDS</div>
+              <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+                Jump straight to common store management tasks.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setEditingId(null);
+                  setProdForm(EMPTY_PRODUCT);
+                  setRawImageSrc('');
+                  setImgPreview('');
+                  setTab('products');
+                }}
+              >
+                <Plus size={15} /> Add Product
+              </button>
+              <button type="button" className="btn" onClick={() => setTab('layout')}>
+                <LayoutGrid size={15} /> Edit Storefront Layout
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setOrderStatusFilter('pending');
+                  setTab('orders');
+                }}
+              >
+                Pending Orders ({statusCounts.pending || 0})
+              </button>
+            </div>
+          </div>
+
           <div className="glass-panel">
             <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 20, marginBottom: 14 }}>
               Order Fulfillment Pipeline
@@ -769,8 +949,8 @@ export default function SuperAdmin() {
                     padding: 16,
                     borderRadius: 16,
                     border: '1px solid var(--line)',
-                    background: 'rgba(255,255,255,0.03)',
-                    color: 'white',
+                    background: 'rgba(255,255,255,0.6)',
+                    color: 'var(--text)',
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
@@ -1353,6 +1533,141 @@ export default function SuperAdmin() {
               </div>
             )}
 
+            {/* MULTIPLE PRODUCT IMAGES (GALLERY) */}
+            <div
+              style={{
+                borderRadius: 18,
+                border: '1px solid var(--line)',
+                background: 'rgba(255,255,255,0.65)',
+                padding: 18,
+                display: 'grid',
+                gap: 14,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13 }}>
+                  <Images size={15} color="var(--plum)" /> Multiple Product Images (Gallery · {(prodForm.gallery || []).length})
+                </div>
+                <label className="btn" style={{ minHeight: 34, padding: '0 14px', fontSize: 12, cursor: 'pointer' }}>
+                  <Plus size={14} style={{ marginRight: 6 }} />
+                  {uploadingGallery ? 'Uploading & Fitting...' : 'Upload Multiple Images'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={handleGalleryUpload}
+                    disabled={uploadingGallery}
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  value={galleryUrlInput}
+                  onChange={(e) => setGalleryUrlInput(e.target.value)}
+                  placeholder="Or paste an extra image URL and click Add..."
+                  style={{ flex: 1, minWidth: 220, fontSize: 12 }}
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ minHeight: 36, padding: '0 14px', fontSize: 12 }}
+                  onClick={handleAddGalleryUrl}
+                >
+                  Add URL
+                </button>
+              </div>
+
+              {(prodForm.gallery || []).length > 0 ? (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
+                    gap: 12,
+                  }}
+                >
+                  {(prodForm.gallery || []).map((imgUrl, idx) => (
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      style={{
+                        borderRadius: 14,
+                        border: '1px solid var(--line)',
+                        background: 'white',
+                        padding: 8,
+                        display: 'grid',
+                        gap: 8,
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: 110,
+                          borderRadius: 10,
+                          background: 'linear-gradient(135deg, #edf3fa 0%, #f7eff5 100%)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          overflow: 'hidden',
+                          padding: 6,
+                        }}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Gallery ${idx + 1}`}
+                          style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', mixBlendMode: 'multiply' }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', gap: 4, justifyContent: 'space-between', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ minHeight: 26, padding: '0 7px', fontSize: 10 }}
+                          title="Set as main product image"
+                          onClick={() => handleSetMainFromGallery(idx)}
+                        >
+                          Set Main
+                        </button>
+                        <div style={{ display: 'flex', gap: 2 }}>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 24, height: 24 }}
+                            disabled={idx === 0}
+                            onClick={() => handleMoveGalleryImg(idx, -1)}
+                            title="Move left"
+                          >
+                            <ArrowLeft size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 24, height: 24 }}
+                            disabled={idx === (prodForm.gallery || []).length - 1}
+                            onClick={() => handleMoveGalleryImg(idx, 1)}
+                            title="Move right"
+                          >
+                            <ArrowRight size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 24, height: 24, color: '#c62828' }}
+                            onClick={() => handleRemoveGalleryImg(idx)}
+                            title="Remove image"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  No extra gallery images yet. Upload multiple angles or lifestyle shots above — they appear as clickable thumbnails on the product specifications page.
+                </div>
+              )}
+            </div>
+
             <div className="field">
               <label>Description</label>
               <textarea
@@ -1822,6 +2137,257 @@ export default function SuperAdmin() {
             </table>
           </div>
         </div>
+      )}
+
+      {/* STOREFRONT LAYOUT TAB */}
+      {tab === 'layout' && config && (
+        <form className="glass-panel form-grid" onSubmit={handleSaveConfig} style={{ gap: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <div className="section-label" style={{ marginBottom: 4 }}>STOREFRONT LAYOUT EDITOR</div>
+              <h2 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 22 }}>
+                Homepage Sections, Grids &amp; Department Cards
+              </h2>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => updateLayoutDraft(DEFAULT_LAYOUT_SETTINGS)}
+              >
+                Reset Default Layout
+              </button>
+              <button className="btn btn-primary" type="submit">
+                Save Layout &amp; Publish
+              </button>
+            </div>
+          </div>
+
+          {/* Section Visibility & Grid Columns */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: 16,
+            }}
+          >
+            <div
+              style={{
+                borderRadius: 16,
+                border: '1px solid var(--line)',
+                background: 'rgba(255,255,255,0.6)',
+                padding: 16,
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: 13 }}>Visible Storefront Sections</div>
+              {[
+                ['showHeroSection', 'Hero Fragrance Showcase'],
+                ['showCollectionSection', 'Product Collection Grid'],
+                ['showDepartmentsSection', 'Departments Showcase (Attar / Scent / Shoe / T-Shirt)'],
+                ['showValuesSection', 'Trust & Brand Values Row'],
+                ['showNotifySection', 'Notify Us / Launch Signup'],
+              ].map(([key, label]) => (
+                <label
+                  key={key}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={layoutDraft[key] !== false}
+                    onChange={(e) => updateLayoutDraft({ [key]: e.target.checked })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+
+            <div
+              style={{
+                borderRadius: 16,
+                border: '1px solid var(--line)',
+                background: 'rgba(255,255,255,0.6)',
+                padding: 16,
+                display: 'grid',
+                gap: 12,
+                alignContent: 'start',
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: 13 }}>Grid Columns (Desktop)</div>
+              <div className="field">
+                <label>Product Collection Columns</label>
+                <select
+                  value={layoutDraft.collectionColumns}
+                  onChange={(e) => updateLayoutDraft({ collectionColumns: Number(e.target.value) })}
+                >
+                  <option value={2}>2 Columns (Large Editorial Cards)</option>
+                  <option value={3}>3 Columns (Balanced Default)</option>
+                  <option value={4}>4 Columns (Compact Grid)</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Departments Showcase Layout</label>
+                <select
+                  value={layoutDraft.departmentsColumns}
+                  onChange={(e) => updateLayoutDraft({ departmentsColumns: Number(e.target.value) })}
+                >
+                  <option value={2}>2×2 Split Cards (Default)</option>
+                  <option value={4}>4 Columns in Single Row</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Departments Heading */}
+          <div
+            style={{
+              borderRadius: 16,
+              border: '1px solid var(--line)',
+              background: 'rgba(255,255,255,0.6)',
+              padding: 16,
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: 13 }}>Departments Section Heading</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <div className="field">
+                <label>Eyebrow Label</label>
+                <input
+                  value={layoutDraft.departmentsLabel || ''}
+                  onChange={(e) => updateLayoutDraft({ departmentsLabel: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Section Title</label>
+                <input
+                  value={layoutDraft.departmentsTitle || ''}
+                  onChange={(e) => updateLayoutDraft({ departmentsTitle: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label>Section Subtitle</label>
+              <input
+                value={layoutDraft.departmentsSubtitle || ''}
+                onChange={(e) => updateLayoutDraft({ departmentsSubtitle: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {/* 4 Department Cards Editor */}
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>
+              Department Showcase Cards (Attar · Scent · Shoe · T-Shirt)
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                gap: 16,
+              }}
+            >
+              {layoutDraft.departments.map((dept) => (
+                <div
+                  key={dept.id}
+                  style={{
+                    borderRadius: 18,
+                    border: '1px solid var(--line)',
+                    background: 'rgba(255,255,255,0.75)',
+                    padding: 16,
+                    display: 'grid',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <strong style={{ fontSize: 15 }}>{dept.title}</strong>
+                    <div style={{ display: 'flex', gap: 10, fontSize: 12 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={dept.visible !== false}
+                          onChange={(e) => updateDepartmentCard(dept.id, { visible: e.target.checked })}
+                        />
+                        Show
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(dept.comingSoon)}
+                          onChange={(e) => updateDepartmentCard(dept.id, { comingSoon: e.target.checked })}
+                        />
+                        Coming Soon
+                      </label>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      height: 130,
+                      borderRadius: 12,
+                      background: 'linear-gradient(135deg, #edf3fa 0%, #f7eff5 100%)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      overflow: 'hidden',
+                      padding: 8,
+                    }}
+                  >
+                    <img
+                      src={dept.image}
+                      alt={dept.title}
+                      style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', mixBlendMode: 'multiply' }}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label>Tag Pill</label>
+                    <input
+                      value={dept.tag || ''}
+                      onChange={(e) => updateDepartmentCard(dept.id, { tag: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Card Title</label>
+                    <input
+                      value={dept.title || ''}
+                      onChange={(e) => updateDepartmentCard(dept.id, { title: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Description</label>
+                    <textarea
+                      rows={2}
+                      value={dept.desc || ''}
+                      onChange={(e) => updateDepartmentCard(dept.id, { desc: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Image URL</label>
+                    <input
+                      value={dept.image || ''}
+                      onChange={(e) => updateDepartmentCard(dept.id, { image: e.target.value })}
+                    />
+                  </div>
+                  <label className="btn" style={{ minHeight: 34, fontSize: 12, cursor: 'pointer', width: 'fit-content' }}>
+                    {uploadingDeptId === dept.id ? 'Uploading & Fitting...' : 'Upload & Auto-Fit Image'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handleDepartmentImageUpload(dept.id, e)}
+                      disabled={uploadingDeptId === dept.id}
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button className="btn btn-primary" type="submit" style={{ width: 'fit-content' }}>
+            Save Layout &amp; Publish
+          </button>
+        </form>
       )}
 
       {/* SITE CMS TAB */}

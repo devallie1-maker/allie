@@ -1,7 +1,8 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { mergeLayoutSettings } from '../lib/layoutDefaults';
 import { useCart } from '../context/CartContext';
 import SEO from '../components/SEO';
 
@@ -94,6 +95,7 @@ export default function Home() {
 
   const countdownEnabled = configLoaded && config?.countdownEnabled !== false;
   const isPreLaunch = countdownEnabled && countdown.diff > 0;
+  const layout = mergeLayoutSettings(config?.layoutSettings);
 
   const handleSuspenseClick = () => {
     showToast('Revealing Jan 01 New Year — Subscribe for early access.');
@@ -163,6 +165,7 @@ export default function Home() {
 
       <main className={isPreLaunch ? 'prelaunch-locked' : ''}>
         {/* PRIMARY HERO (MATCHING UPDATED REFERENCE.MP4) */}
+        {layout.showHeroSection && (
         <section className="parfum-hero" aria-label="ALLIE Eau de Parfum Hero">
           <div className="parfum-hero-inner">
             <div className="parfum-showcase-left">
@@ -245,6 +248,7 @@ export default function Home() {
             </div>
           </div>
         </section>
+        )}
 
         {/* LAUNCH COUNTDOWN BANNER (TOGGLED FROM /malak45) */}
         {countdownEnabled && (
@@ -298,6 +302,7 @@ export default function Home() {
         )}
 
         {/* COLLECTION GRID */}
+        {layout.showCollectionSection && (
         <section className="section" id="shoes">
           <div className="section-head">
             <div>
@@ -361,7 +366,7 @@ export default function Home() {
               </button>
             </div>
           ) : (
-            <div className="products">
+            <div className="products" data-cols={layout.collectionColumns}>
               {filtered.map((product) => {
                 const isPermanentComingSoon = product.type !== 'perfume';
                 const isLocked = isPreLaunch || isPermanentComingSoon;
@@ -435,62 +440,23 @@ export default function Home() {
             </div>
           )}
         </section>
+        )}
 
         {/* CATEGORY SHOWCASE: ATTAR, SCENT, SHOE, T-SHIRT */}
+        {layout.showDepartmentsSection && (
         <section className="section" aria-label="ALLIE Departments">
           <div className="section-head">
             <div>
-              <div className="section-label">ALLIE DEPARTMENTS</div>
-              <h2 className="section-title">ATTAR · SCENT · SHOE · T-SHIRT</h2>
+              <div className="section-label">{layout.departmentsLabel}</div>
+              <h2 className="section-title">{layout.departmentsTitle}</h2>
             </div>
-            <p className="section-description">
-              Four signature divisions crafted under one luminous studio aesthetic.
-            </p>
+            <p className="section-description">{layout.departmentsSubtitle}</p>
           </div>
 
-          <div className="category-showcase-grid">
-            {[
-              {
-                id: 'attar',
-                tag: '01 / ATTAR · AVAILABLE',
-                title: 'ALLIE Attar',
-                desc: 'Alcohol-free pure concentrated attar oils aged in dark glass with oud, amber, and saffron.',
-                image:
-                  'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1000&q=90',
-                filterKey: 'perfume',
-                comingSoon: false,
-              },
-              {
-                id: 'scent',
-                tag: '02 / SCENT · AVAILABLE',
-                title: 'ALLIE Scent',
-                desc: 'Signature Eau de Parfum & Extrait sprays crafted for clean projection and lasting aura.',
-                image: '/allie-mystery-perfume.jpeg',
-                filterKey: 'perfume',
-                comingSoon: false,
-              },
-              {
-                id: 'shoe',
-                tag: '03 / SHOE · COMING SOON',
-                title: 'ALLIE Shoe',
-                desc: 'Sculpted high-tops, monolithic boots, and zero-gravity runners in obsidian and emerald.',
-                image: '/allie-shoes-verdant.jpeg',
-                filterKey: 'shoes',
-                route: '/shoe',
-                comingSoon: true,
-              },
-              {
-                id: 'tshirt',
-                tag: '04 / T-SHIRT · COMING SOON',
-                title: 'ALLIE T-Shirt',
-                desc: '420 GSM studio-washed heavyweight tees and minimal architectural everyday wear.',
-                image:
-                  'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=90',
-                filterKey: 'apparel',
-                route: '/t-shirt',
-                comingSoon: true,
-              },
-            ].map((dept) => {
+          <div className="category-showcase-grid" data-cols={layout.departmentsColumns}>
+            {layout.departments
+              .filter((dept) => dept.visible !== false)
+              .map((dept) => {
               const deptLocked = isPreLaunch || dept.comingSoon;
               return (
                 <article
@@ -552,8 +518,10 @@ export default function Home() {
             })}
           </div>
         </section>
+        )}
 
         {/* TRUST VALUES */}
+        {layout.showValuesSection && (
         <section className="section">
           <div className="values">
             <div className="value-card">
@@ -578,8 +546,10 @@ export default function Home() {
             </div>
           </div>
         </section>
+        )}
 
         {/* NOTIFY US */}
+        {layout.showNotifySection && (
         <section className="section" id="newsletter-signup">
           <div className="newsletter-box">
             <div className="section-label">NOTIFY US · JAN 01 LAUNCH</div>
@@ -610,6 +580,7 @@ export default function Home() {
             )}
           </div>
         </section>
+        )}
       </main>
     </>
   );
