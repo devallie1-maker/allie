@@ -6,13 +6,10 @@ import ProductModal from '../components/ProductModal';
 import SEO from '../components/SEO';
 
 const FILTERS = [
-  { key: 'perfume', label: 'Perfume' },
+  { key: 'perfume', label: 'Attar & Perfume (Available)' },
   { key: 'all', label: 'All Objects' },
-  { key: 'shoes', label: 'Low & Architectural' },
-  { key: 'runners', label: 'Runners' },
-  { key: 'high-tops', label: 'High-Tops' },
-  { key: 'boots', label: 'Monolith Boots' },
-  { key: 'apparel', label: 'T-Shirts' },
+  { key: 'shoes', label: 'Shoes (Coming Soon)' },
+  { key: 'apparel', label: 'T-Shirts (Coming Soon)' },
 ];
 
 const FALLBACK_HERO_PERFUMES = [
@@ -100,6 +97,11 @@ export default function Home() {
 
   const handleSuspenseClick = () => {
     showToast('Revealing Jan 01 New Year — Subscribe for early access.');
+    document.getElementById('newsletter-signup')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleComingSoonClick = () => {
+    showToast('Coming Soon — Only Attar & Perfume are available right now.');
     document.getElementById('newsletter-signup')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -358,71 +360,73 @@ export default function Home() {
             </div>
           ) : (
             <div className="products">
-              {filtered.map((product) => (
-                <article
-                  className="product"
-                  key={product._id}
-                  onClick={() => (isPreLaunch ? handleSuspenseClick() : setSelectedProduct(product))}
-                >
-                  <div className="product-image">
-                    {isPreLaunch && (
-                      <div className="suspense-veil">
-                        <span className="suspense-pill">Revealing Jan 01</span>
-                      </div>
-                    )}
-                    {product.badge && !isPreLaunch && (
-                      <div className="product-badge">{product.badge}</div>
-                    )}
-                    {!isPreLaunch && (
-                      <button
-                        className="quick"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedProduct(product);
-                        }}
-                        aria-label={`Quick view ${product.name}`}
-                      >
-                        →
-                      </button>
-                    )}
-                    <img src={product.image} alt={product.name} loading="lazy" />
-                  </div>
-
-                  <div className="product-info">
-                    <div className="product-category">{product.category}</div>
-                    <h3 className="product-name">{product.name}</h3>
-                    <p className="product-desc">{product.description}</p>
-                    <div className="product-bottom">
-                      <span className="product-price">
-                        ₹{Number(product.price).toLocaleString('en-IN')}
-                      </span>
-                      <button
-                        className="add-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isPreLaunch) {
-                            handleSuspenseClick();
-                            return;
-                          }
-                          addToCart(
-                            product,
-                            product.sizes?.[1] ||
-                              product.sizes?.[0] ||
-                              (product.type === 'perfume'
-                                ? '100 ml'
-                                : product.type === 'apparel'
-                                  ? 'M'
-                                  : 'UK 8')
-                          );
-                        }}
-                        aria-label={`Add ${product.name} to bag`}
-                      >
-                        +
-                      </button>
+              {filtered.map((product) => {
+                const isPermanentComingSoon = product.type !== 'perfume';
+                const isLocked = isPreLaunch || isPermanentComingSoon;
+                return (
+                  <article
+                    className={`product ${isPermanentComingSoon ? 'permanent-coming-soon' : ''}`}
+                    key={product._id}
+                    onClick={() => {
+                      if (isPreLaunch) return handleSuspenseClick();
+                      if (isPermanentComingSoon) return handleComingSoonClick();
+                      setSelectedProduct(product);
+                    }}
+                  >
+                    <div className="product-image">
+                      {isLocked && (
+                        <div className="suspense-veil">
+                          <span className="suspense-pill">
+                            {isPermanentComingSoon ? 'Coming Soon' : 'Revealing Jan 01'}
+                          </span>
+                        </div>
+                      )}
+                      {product.badge && !isLocked && (
+                        <div className="product-badge">{product.badge}</div>
+                      )}
+                      {!isLocked && (
+                        <button
+                          className="quick"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedProduct(product);
+                          }}
+                          aria-label={`Quick view ${product.name}`}
+                        >
+                          →
+                        </button>
+                      )}
+                      <img src={product.image} alt={product.name} loading="lazy" />
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="product-info">
+                      <div className="product-category">{product.category}</div>
+                      <h3 className="product-name">{product.name}</h3>
+                      <p className="product-desc">{product.description}</p>
+                      <div className="product-bottom">
+                        <span className="product-price">
+                          ₹{Number(product.price).toLocaleString('en-IN')}
+                        </span>
+                        <button
+                          className="add-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isPreLaunch) return handleSuspenseClick();
+                            if (isPermanentComingSoon) return handleComingSoonClick();
+                            addToCart(
+                              product,
+                              product.sizes?.[1] || product.sizes?.[0] || '100 ml'
+                            );
+                          }}
+                          aria-label={`Add ${product.name} to bag`}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
@@ -443,88 +447,99 @@ export default function Home() {
             {[
               {
                 id: 'attar',
-                tag: '01 / ATTAR',
+                tag: '01 / ATTAR · AVAILABLE',
                 title: 'ALLIE Attar',
                 desc: 'Alcohol-free pure concentrated attar oils aged in dark glass with oud, amber, and saffron.',
                 image:
                   'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1000&q=90',
                 filterKey: 'perfume',
+                comingSoon: false,
               },
               {
                 id: 'scent',
-                tag: '02 / SCENT',
+                tag: '02 / SCENT · AVAILABLE',
                 title: 'ALLIE Scent',
                 desc: 'Signature Eau de Parfum & Extrait sprays crafted for clean projection and lasting aura.',
                 image: '/allie-mystery-perfume.jpeg',
                 filterKey: 'perfume',
+                comingSoon: false,
               },
               {
                 id: 'shoe',
-                tag: '03 / SHOE',
+                tag: '03 / SHOE · COMING SOON',
                 title: 'ALLIE Shoe',
                 desc: 'Sculpted high-tops, monolithic boots, and zero-gravity runners in obsidian and emerald.',
                 image: '/allie-shoes-verdant.jpeg',
                 filterKey: 'shoes',
+                comingSoon: true,
               },
               {
                 id: 'tshirt',
-                tag: '04 / T-SHIRT',
+                tag: '04 / T-SHIRT · COMING SOON',
                 title: 'ALLIE T-Shirt',
                 desc: '420 GSM studio-washed heavyweight tees and minimal architectural everyday wear.',
                 image:
                   'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=90',
                 filterKey: 'apparel',
+                comingSoon: true,
               },
-            ].map((dept) => (
-              <article
-                key={dept.id}
-                id={dept.id}
-                className="category-showcase-card"
-                onClick={() => {
-                  if (isPreLaunch) {
-                    handleSuspenseClick();
-                  } else {
+            ].map((dept) => {
+              const deptLocked = isPreLaunch || dept.comingSoon;
+              return (
+                <article
+                  key={dept.id}
+                  id={dept.id}
+                  className={`category-showcase-card ${dept.comingSoon ? 'permanent-coming-soon' : ''}`}
+                  onClick={() => {
+                    if (isPreLaunch) return handleSuspenseClick();
+                    if (dept.comingSoon) return handleComingSoonClick();
                     setActiveFilter(dept.filterKey);
                     document.getElementById('shoes')?.scrollIntoView({ behavior: 'smooth' });
-                  }
-                }}
-              >
-                <div className="category-showcase-copy">
-                  <div>
-                    <span className="coming-soon-pill">{dept.tag}</span>
-                    <h3
-                      className="category-showcase-blur"
-                      style={{
-                        fontFamily: 'Playfair Display, Georgia, serif',
-                        fontSize: 28,
-                        marginTop: 14,
-                        marginBottom: 8,
-                        color: '#361228',
-                      }}
-                    >
-                      {dept.title}
-                    </h3>
-                    <p
-                      className="category-showcase-blur"
-                      style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}
-                    >
-                      {dept.desc}
-                    </p>
-                  </div>
-                  <span className="btn" style={{ width: 'fit-content' }}>
-                    {isPreLaunch ? 'Revealing Jan 01 · Notify Me →' : `Explore ${dept.title} →`}
-                  </span>
-                </div>
-                <div className="category-showcase-media">
-                  {isPreLaunch && (
-                    <div className="suspense-veil">
-                      <span className="suspense-pill">Revealing Jan 01</span>
+                  }}
+                >
+                  <div className="category-showcase-copy">
+                    <div>
+                      <span className="coming-soon-pill">{dept.tag}</span>
+                      <h3
+                        className="category-showcase-blur"
+                        style={{
+                          fontFamily: 'Playfair Display, Georgia, serif',
+                          fontSize: 28,
+                          marginTop: 14,
+                          marginBottom: 8,
+                          color: '#361228',
+                        }}
+                      >
+                        {dept.title}
+                      </h3>
+                      <p
+                        className="category-showcase-blur"
+                        style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}
+                      >
+                        {dept.desc}
+                      </p>
                     </div>
-                  )}
-                  <img src={dept.image} alt={dept.title} loading="lazy" />
-                </div>
-              </article>
-            ))}
+                    <span className="btn" style={{ width: 'fit-content' }}>
+                      {dept.comingSoon
+                        ? 'Coming Soon · Notify Me →'
+                        : isPreLaunch
+                          ? 'Revealing Jan 01 · Notify Me →'
+                          : `Explore ${dept.title} →`}
+                    </span>
+                  </div>
+                  <div className="category-showcase-media">
+                    {deptLocked && (
+                      <div className="suspense-veil">
+                        <span className="suspense-pill">
+                          {dept.comingSoon ? 'Coming Soon' : 'Revealing Jan 01'}
+                        </span>
+                      </div>
+                    )}
+                    <img src={dept.image} alt={dept.title} loading="lazy" />
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 

@@ -505,7 +505,10 @@ a {
 
 .prelaunch-locked .parfum-bottle-cutout,
 .prelaunch-locked .product-image img,
-.prelaunch-locked .category-showcase-media img {
+.prelaunch-locked .category-showcase-media img,
+.permanent-coming-soon .product-image img,
+.permanent-coming-soon .category-showcase-media img,
+.permanent-coming-soon .pdp-stage-card img {
   filter: blur(22px) brightness(0.92) scale(1.06);
   user-select: none;
   pointer-events: none;
@@ -517,7 +520,11 @@ a {
 .prelaunch-locked .product-price,
 .prelaunch-locked .category-showcase-blur,
 .prelaunch-locked .hero-bottle-name,
-.prelaunch-locked .hero-bottle-price {
+.prelaunch-locked .hero-bottle-price,
+.permanent-coming-soon .product-name,
+.permanent-coming-soon .product-desc,
+.permanent-coming-soon .product-price,
+.permanent-coming-soon .category-showcase-blur {
   filter: blur(6px);
   user-select: none;
 }

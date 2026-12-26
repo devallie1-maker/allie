@@ -77,9 +77,9 @@ export default function ProductDetail() {
   const options = product.sizes?.length ? product.sizes : fallbackOptions;
   const optionLabel = product.type === 'perfume' ? 'CHOOSE YOUR VOLUME' : 'SELECT SIZE';
   const galleryImages = Array.from(new Set([product.image, ...(product.gallery || [])].filter(Boolean)));
+  const isComingSoonProduct = product.type !== 'perfume';
   const relatedProducts = allProducts
-    .filter((item) => item._id !== product._id)
-    .sort((a, b) => Number(b.type === product.type) - Number(a.type === product.type))
+    .filter((item) => item._id !== product._id && item.type === 'perfume')
     .slice(0, 3);
 
   return (
@@ -116,11 +116,16 @@ export default function ProductDetail() {
 
       <div className="pdp-grid">
         {/* LEFT STAGE */}
-        <div>
+        <div className={isComingSoonProduct ? 'permanent-coming-soon' : ''}>
           <div className="pdp-stage-card">
             <div className="parfum-watermark" aria-hidden="true">
               ALLIE
             </div>
+            {isComingSoonProduct && (
+              <div className="suspense-veil" style={{ zIndex: 4 }}>
+                <span className="suspense-pill">Coming Soon</span>
+              </div>
+            )}
             <img src={activeImage || product.image} alt={product.name} />
             <span className="pdp-collection-badge">✦ THE ALLIE COLLECTION</span>
           </div>
@@ -245,25 +250,36 @@ export default function ProductDetail() {
             ))}
           </div>
 
-          <div className="product-purchase-actions">
-            <button
-              className="btn btn-primary"
-              disabled={product.stock <= 0}
-              onClick={() => addToCart(product, selectedSize)}
-            >
-              Add to bag →
-            </button>
-            <button
-              className="btn"
-              disabled={product.stock <= 0}
-              onClick={() => {
-                addToCart(product, selectedSize);
-                navigate('/checkout');
-              }}
-            >
-              Buy now
-            </button>
-          </div>
+          {isComingSoonProduct ? (
+            <div className="product-purchase-actions">
+              <Link to="/#newsletter-signup" className="btn btn-primary">
+                Coming Soon · Notify Me →
+              </Link>
+              <Link to="/" className="btn">
+                Browse Attar &amp; Perfume
+              </Link>
+            </div>
+          ) : (
+            <div className="product-purchase-actions">
+              <button
+                className="btn btn-primary"
+                disabled={product.stock <= 0}
+                onClick={() => addToCart(product, selectedSize)}
+              >
+                Add to bag →
+              </button>
+              <button
+                className="btn"
+                disabled={product.stock <= 0}
+                onClick={() => {
+                  addToCart(product, selectedSize);
+                  navigate('/checkout');
+                }}
+              >
+                Buy now
+              </button>
+            </div>
+          )}
 
           <div className="pdp-assurance-list">
             <div className="pdp-assurance-item">
