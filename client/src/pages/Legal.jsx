@@ -1,4 +1,4 @@
-import SEO from '../components/SEO';
+﻿import SEO from '../components/SEO';
 
 export function DMCAPage() {
   return (
@@ -111,7 +111,7 @@ export function TermsPage() {
 
         <h2>1. Limited Releases & Pricing</h2>
         <p>
-          All ALLIE footwear drops are produced in limited quantities. Prices are listed in INR (₹)
+          All ALLIE footwear drops are produced in limited quantities. Prices are listed in INR (Rs. )
           unless otherwise stated and are subject to change prior to order confirmation.
         </p>
 

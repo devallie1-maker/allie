@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Printer, Truck, CheckCircle2, Clock } from 'lucide-react';
 import { apiFetch } from '../lib/api';
@@ -91,7 +91,7 @@ export default function Orders() {
             </div>
             <div className="stat-card">
               <small>Total Spent</small>
-              <strong>₹{totalSpent.toLocaleString('en-IN')}</strong>
+              <strong>Rs. {totalSpent.toLocaleString('en-IN')}</strong>
             </div>
           </div>
 
@@ -167,7 +167,7 @@ export default function Orders() {
 
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--green)' }}>
-                          ₹{Number(o.total).toLocaleString('en-IN')}
+                          Rs. {Number(o.total).toLocaleString('en-IN')}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--gold)', textTransform: 'uppercase' }}>
                           Status: {o.orderStatus}
@@ -211,13 +211,13 @@ export default function Orders() {
                               <div>
                                 <div style={{ fontWeight: 600, fontSize: 14 }}>{item.name}</div>
                                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                  Option: {item.size} · Qty: {item.quantity} · ₹
+                                  Option: {item.size} · Qty: {item.quantity} · Rs. 
                                   {Number(item.price).toLocaleString('en-IN')} each
                                 </div>
                               </div>
                             </div>
                             <div style={{ fontSize: 14, fontWeight: 700 }}>
-                              ₹{(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
+                              Rs. {(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
                             </div>
                           </div>
                         ))}

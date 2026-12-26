@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -623,12 +623,12 @@ export default function SuperAdmin() {
       <div className="stat-grid">
         <div className="stat-card">
           <small>Paid Revenue</small>
-          <strong>₹{Number(stats.revenue || 0).toLocaleString('en-IN')}</strong>
+          <strong>Rs. {Number(stats.revenue || 0).toLocaleString('en-IN')}</strong>
         </div>
         <div className="stat-card">
           <small>Pending Value</small>
           <strong style={{ color: 'var(--gold)' }}>
-            ₹{Number(stats.pendingRevenue || 0).toLocaleString('en-IN')}
+            Rs. {Number(stats.pendingRevenue || 0).toLocaleString('en-IN')}
           </strong>
         </div>
         <div className="stat-card">
@@ -637,7 +637,7 @@ export default function SuperAdmin() {
         </div>
         <div className="stat-card">
           <small>Avg Order Value</small>
-          <strong>₹{Number(stats.avgOrderValue || 0).toLocaleString('en-IN')}</strong>
+          <strong>Rs. {Number(stats.avgOrderValue || 0).toLocaleString('en-IN')}</strong>
         </div>
         <div className="stat-card">
           <small>Catalog Objects</small>
@@ -770,7 +770,7 @@ export default function SuperAdmin() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontWeight: 700, color: 'var(--green)' }}>
-                          ₹{Number(o.total).toLocaleString('en-IN')}
+                          Rs. {Number(o.total).toLocaleString('en-IN')}
                         </div>
                         <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--gold)' }}>
                           {o.orderStatus}
@@ -924,7 +924,7 @@ export default function SuperAdmin() {
                       {(o.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)} item(s)
                     </td>
                     <td style={{ fontWeight: 700 }}>
-                      ₹{Number(o.total).toLocaleString('en-IN')}
+                      Rs. {Number(o.total).toLocaleString('en-IN')}
                     </td>
                     <td style={{ color: o.paymentStatus === 'paid' ? 'var(--green)' : 'var(--gold)' }}>
                       {o.paymentMethod?.toUpperCase()} ({o.paymentStatus})
@@ -1032,7 +1032,7 @@ export default function SuperAdmin() {
                 </select>
               </div>
               <div className="field">
-                <label>Price (₹)</label>
+                <label>Price (Rs. )</label>
                 <input
                   type="number"
                   required
@@ -1041,7 +1041,7 @@ export default function SuperAdmin() {
                 />
               </div>
               <div className="field">
-                <label>Compare At Price (₹)</label>
+                <label>Compare At Price (Rs. )</label>
                 <input
                   type="number"
                   value={prodForm.compareAtPrice || ''}
@@ -1184,7 +1184,7 @@ export default function SuperAdmin() {
                       </div>
                     </td>
                     <td>{p.type}</td>
-                    <td>₹{Number(p.price).toLocaleString('en-IN')}</td>
+                    <td>Rs. {Number(p.price).toLocaleString('en-IN')}</td>
                     <td style={{ color: Number(p.stock) <= 5 ? '#ff8aa0' : 'inherit' }}>
                       {p.stock}
                     </td>
@@ -1271,7 +1271,7 @@ export default function SuperAdmin() {
                     <td>
                       <strong>{u.orderCount || 0}</strong> orders
                       <div style={{ fontSize: 11, color: 'var(--green)' }}>
-                        ₹{Number(u.totalSpent || 0).toLocaleString('en-IN')}
+                        Rs. {Number(u.totalSpent || 0).toLocaleString('en-IN')}
                       </div>
                     </td>
                     <td>
@@ -1657,7 +1657,7 @@ export default function SuperAdmin() {
                     </span>
                   </div>
                   <strong>
-                    ₹{(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
+                    Rs. {(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
                   </strong>
                 </div>
               ))}
@@ -1671,7 +1671,7 @@ export default function SuperAdmin() {
                 }}
               >
                 <span>Total</span>
-                <span>₹{Number(selectedOrder.total).toLocaleString('en-IN')}</span>
+                <span>Rs. {Number(selectedOrder.total).toLocaleString('en-IN')}</span>
               </div>
             </div>
 
@@ -1799,7 +1799,7 @@ export default function SuperAdmin() {
               <div className="stat-card">
                 <small>Total Spent</small>
                 <strong>
-                  ₹{Number(selectedUserDetail.user.totalSpent || 0).toLocaleString('en-IN')}
+                  Rs. {Number(selectedUserDetail.user.totalSpent || 0).toLocaleString('en-IN')}
                 </strong>
               </div>
               <div className="stat-card">
@@ -1856,7 +1856,7 @@ export default function SuperAdmin() {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ color: 'var(--green)', fontWeight: 700 }}>
-                        ₹{Number(o.total).toLocaleString('en-IN')}
+                        Rs. {Number(o.total).toLocaleString('en-IN')}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--gold)', textTransform: 'uppercase' }}>
                         {o.orderStatus} · {o.paymentStatus}

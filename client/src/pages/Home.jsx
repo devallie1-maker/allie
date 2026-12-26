@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../lib/api';
@@ -213,7 +213,7 @@ export default function Home() {
                   <div className="hero-bottle-eyebrow">{activeHero.category || 'ALLIE / FRAGRANCE'}</div>
                   <div className="hero-bottle-name">{activeHero.name}</div>
                   <div className="hero-bottle-price">
-                    ₹{Number(activeHero.price).toLocaleString('en-IN')}
+                    Rs. {Number(activeHero.price).toLocaleString('en-IN')}
                   </div>
                 </div>
 
@@ -407,7 +407,7 @@ export default function Home() {
                       <p className="product-desc">{product.description}</p>
                       <div className="product-bottom">
                         <span className="product-price">
-                          ₹{Number(product.price).toLocaleString('en-IN')}
+                          Rs. {Number(product.price).toLocaleString('en-IN')}
                         </span>
                         <button
                           className="add-btn"

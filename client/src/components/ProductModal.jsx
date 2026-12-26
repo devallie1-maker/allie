@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -37,7 +37,7 @@ export default function ProductModal({ product, onClose }) {
             <h2>{product.name}</h2>
             <p>{product.lore || product.description}</p>
             <div className="modal-price">
-              ₹{Number(product.price).toLocaleString('en-IN')}
+              Rs. {Number(product.price).toLocaleString('en-IN')}
               {product.compareAtPrice && (
                 <span
                   style={{
@@ -47,7 +47,7 @@ export default function ProductModal({ product, onClose }) {
                     marginLeft: 12,
                   }}
                 >
-                  ₹{Number(product.compareAtPrice).toLocaleString('en-IN')}
+                  Rs. {Number(product.compareAtPrice).toLocaleString('en-IN')}
                 </span>
               )}
             </div>

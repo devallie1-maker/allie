@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, MapPin, Save } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -203,7 +203,7 @@ export default function Profile() {
         </div>
         <div className="stat-card">
           <small>Total Spent</small>
-          <strong>₹{Number(user.totalSpent || 0).toLocaleString('en-IN')}</strong>
+          <strong>Rs. {Number(user.totalSpent || 0).toLocaleString('en-IN')}</strong>
         </div>
         <div className="stat-card">
           <small>Preferred Size</small>
@@ -373,7 +373,7 @@ export default function Profile() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontWeight: 800, color: 'var(--green)' }}>
-                          ₹{Number(o.total).toLocaleString('en-IN')}
+                          Rs. {Number(o.total).toLocaleString('en-IN')}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--gold)', textTransform: 'uppercase' }}>
                           {o.orderStatus} · {o.paymentStatus}
@@ -396,7 +396,7 @@ export default function Profile() {
                             <span>
                               {item.name} ({item.size}) × {item.quantity}
                             </span>
-                            <span>₹{(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}</span>
+                            <span>Rs. {(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}</span>
                           </div>
                         ))}
                       </div>

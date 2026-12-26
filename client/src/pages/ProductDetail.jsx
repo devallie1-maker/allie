@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Package, CheckCircle2, HeartHandshake } from 'lucide-react';
 import { apiFetch } from '../lib/api';
@@ -190,7 +190,7 @@ export default function ProductDetail() {
             }}
           >
             <div className="modal-price" style={{ marginBottom: 0 }}>
-              ₹{Number(product.price).toLocaleString('en-IN')}
+              Rs. {Number(product.price).toLocaleString('en-IN')}
               {product.compareAtPrice && (
                 <span
                   style={{
@@ -201,7 +201,7 @@ export default function ProductDetail() {
                     fontWeight: 400,
                   }}
                 >
-                  ₹{Number(product.compareAtPrice).toLocaleString('en-IN')}
+                  Rs. {Number(product.compareAtPrice).toLocaleString('en-IN')}
                 </span>
               )}
             </div>
@@ -327,7 +327,7 @@ export default function ProductDetail() {
                 <img src={item.image} alt={item.name} loading="lazy" />
                 <div className="product-category">{item.category}</div>
                 <h3>{item.name}</h3>
-                <strong>₹{Number(item.price).toLocaleString('en-IN')}</strong>
+                <strong>Rs. {Number(item.price).toLocaleString('en-IN')}</strong>
               </Link>
             ))}
           </div>

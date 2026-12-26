@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+﻿import { useNavigate } from 'react-router-dom';
 import { Trash2, ShoppingBag, ShieldCheck, Truck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
@@ -78,7 +78,7 @@ export default function CartDrawer() {
                     </button>
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                    Option: {item.size} · ₹{Number(item.price).toLocaleString('en-IN')}
+                    Option: {item.size} · Rs. {Number(item.price).toLocaleString('en-IN')}
                   </div>
                   <div
                     style={{
@@ -110,7 +110,7 @@ export default function CartDrawer() {
                       </button>
                     </div>
                     <strong style={{ fontSize: 13, color: 'var(--green)' }}>
-                      ₹{(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
+                      Rs. {(Number(item.price) * Number(item.quantity)).toLocaleString('en-IN')}
                     </strong>
                   </div>
                 </div>
@@ -126,7 +126,7 @@ export default function CartDrawer() {
           </div>
           <div className="total">
             <span>Total</span>
-            <strong style={{ color: 'var(--green)' }}>₹{subtotal.toLocaleString('en-IN')}</strong>
+            <strong style={{ color: 'var(--green)' }}>Rs. {subtotal.toLocaleString('en-IN')}</strong>
           </div>
           <button
             className="btn btn-primary"

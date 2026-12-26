@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Lock, ShieldCheck, AlertTriangle, Truck, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -428,7 +428,7 @@ export default function Checkout() {
 
             <button className="btn btn-primary" type="submit" disabled={loading}>
               <ShieldCheck size={16} />
-              {loading ? 'Opening Secure Payment...' : `Pay ₹${total.toLocaleString('en-IN')} Securely →`}
+              {loading ? 'Opening Secure Payment...' : `Pay Rs. ${total.toLocaleString('en-IN')} Securely →`}
             </button>
 
             <div className="trust-strip" style={{ marginTop: 4 }}>
@@ -464,14 +464,14 @@ export default function Checkout() {
                         {item.size} × {item.quantity}
                       </div>
                     </div>
-                    <strong>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
+                    <strong>Rs. {(item.price * item.quantity).toLocaleString('en-IN')}</strong>
                   </div>
                 ))}
               </div>
               <div style={{ display: 'grid', gap: 8, fontSize: 14, color: 'var(--muted)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Subtotal</span>
-                  <span>₹{subtotal.toLocaleString('en-IN')}</span>
+                  <span>Rs. {subtotal.toLocaleString('en-IN')}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Shipping</span>
@@ -490,7 +490,7 @@ export default function Checkout() {
                   }}
                 >
                   <span>Total</span>
-                  <span style={{ color: 'var(--green)' }}>₹{total.toLocaleString('en-IN')}</span>
+                  <span style={{ color: 'var(--green)' }}>Rs. {total.toLocaleString('en-IN')}</span>
                 </div>
               </div>
             </div>

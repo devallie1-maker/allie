@@ -153,3 +153,4 @@ export default function ComingSoon({ category = 'shoe' }) {
     </div>
   );
 }
+
