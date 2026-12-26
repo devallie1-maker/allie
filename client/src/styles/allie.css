@@ -1909,9 +1909,31 @@ footer {
 }
 
 @media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
   .checkout-main-grid,
   .checkout-2col,
   .checkout-3col {
     grid-template-columns: 1fr;
+  }
+  .parfum-title {
+    font-size: clamp(38px, 12vw, 56px);
+  }
+  .section-title {
+    font-size: clamp(24px, 7vw, 34px);
+  }
+  .nav-right-group {
+    gap: 6px;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .footer-inner {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 }

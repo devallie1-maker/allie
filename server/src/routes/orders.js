@@ -18,75 +18,111 @@ function getFamGatewayConfig() {
   return { apiKey, baseUrl };
 }
 
-async function verifyFamGatewayOrder(fgOrderId) {
-  const fg = getFamGatewayConfig();
-  if (!fg) throw new Error('UPI payment gateway is not configured on the server.');
-
-  const verifyUrl = `${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`;
-  let resp = await fetch(verifyUrl, {
-    method: 'GET',
-    headers: { 'X-Api-Key': fg.apiKey },
-  });
-
-  if (resp.status === 404) {
-    resp = await fetch(`${fg.baseUrl}/api/check-order-status`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Api-Key': fg.apiKey,
-      },
-      body: JSON.stringify({ api_key: fg.apiKey, order_id: fgOrderId }),
-    });
-  }
-
-  if (resp.status === 404) {
-    resp = await fetch(
-      `${fg.baseUrl}/api/checkout-status.php?order_id=${encodeURIComponent(fgOrderId)}`,
-      { method: 'GET' }
-    );
-  }
-
-  const raw = await resp.json().catch(() => ({}));
-  const data = raw?.data || raw?.result || raw;
-  const statusStr = String(data?.status || data?.payment_status || '').toLowerCase();
+function extractFamGatewayState(raw) {
+  const data = raw?.data || raw?.result || raw || {};
+  const statusStr = String(
+    data?.status ?? data?.payment_status ?? data?.txn_status ?? data?.order_status ?? ''
+  )
+    .trim()
+    .toLowerCase();
+  const hasStatusField = Boolean(
+    statusStr ||
+      data?.is_paid !== undefined ||
+      data?.paid !== undefined ||
+      raw?.is_paid !== undefined
+  );
   const isPaid = Boolean(
     data?.is_paid === true ||
       data?.is_paid === 1 ||
       data?.is_paid === '1' ||
-      statusStr === 'success' ||
-      statusStr === 'paid' ||
-      statusStr === 'completed' ||
-      statusStr === 'true'
+      String(data?.is_paid || '').toLowerCase() === 'true' ||
+      data?.paid === true ||
+      data?.paid === 1 ||
+      raw?.is_paid === true ||
+      ['success', 'paid', 'completed', 'settled', 'captured', 'approved', 'true'].includes(
+        statusStr
+      )
   );
-  const utr = String(data?.utr || data?.transaction_id || data?.txn_id || '').trim();
-  const paidAmount = data?.amount ?? data?.payable_amount ?? null;
-
-  return { isPaid, utr, paidAmount, status: statusStr || 'pending', raw };
+  const utr = String(
+    data?.utr || data?.utr_number || data?.transaction_id || data?.txn_id || data?.rrn || ''
+  ).trim();
+  const paidAmount = data?.amount ?? data?.payable_amount ?? data?.paid_amount ?? null;
+  return { hasStatusField, isPaid, utr, paidAmount, status: statusStr || 'pending', raw };
 }
 
-async function findOrderByNumber(orderNumber) {
+async function verifyFamGatewayOrder(fgOrderId) {
+  const fg = getFamGatewayConfig();
+  if (!fg) throw new Error('UPI payment gateway is not configured on the server.');
+
+  const attempts = [
+    () =>
+      fetch(`${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`, {
+        method: 'GET',
+        headers: { 'X-Api-Key': fg.apiKey, Authorization: `Bearer ${fg.apiKey}` },
+      }),
+    () =>
+      fetch(`${fg.baseUrl}/api/checkout-status.php?order_id=${encodeURIComponent(fgOrderId)}`, {
+        method: 'GET',
+      }),
+    () =>
+      fetch(`${fg.baseUrl}/api/check-order-status`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Api-Key': fg.apiKey,
+          Authorization: `Bearer ${fg.apiKey}`,
+        },
+        body: JSON.stringify({ api_key: fg.apiKey, order_id: fgOrderId }),
+      }),
+  ];
+
+  let lastParsed = { isPaid: false, utr: '', paidAmount: null, status: 'pending', raw: {} };
+
+  for (const runAttempt of attempts) {
+    try {
+      const resp = await runAttempt();
+      const raw = await resp.json().catch(() => ({}));
+      const parsed = extractFamGatewayState(raw);
+      if (parsed.isPaid) return parsed;
+      if (resp.ok && parsed.hasStatusField) {
+        lastParsed = parsed;
+      }
+    } catch {
+      // Try next verification endpoint
+    }
+  }
+
+  return lastParsed;
+}
+
+async function findOrderByNumberOrGatewayId(identifier) {
+  const key = String(identifier || '').trim();
+  if (!key) return null;
   if (isSupabaseDbReady()) {
     const sb = getSupabaseAdmin();
     const { data } = await sb
       .from('allie_orders')
       .select('*')
-      .eq('order_number', orderNumber)
+      .or(`order_number.eq.${key},gateway_order_id.eq.${key}`)
+      .limit(1)
       .maybeSingle();
     return mapOrderFromDb(data);
   }
   if (isDbConnected()) {
-    return await Order.findOne({ orderNumber });
+    return await Order.findOne({ $or: [{ orderNumber: key }, { gatewayOrderId: key }] });
   }
   const db = readLocalDb();
-  return (db.orders || []).find((o) => o.orderNumber === orderNumber) || null;
+  return (db.orders || []).find((o) => o.orderNumber === key || o.gatewayOrderId === key) || null;
 }
 
-async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId, verifiedAmountPaise) {
+async function markOrderPaidInDb(orderKey, paymentId, verifiedGatewayOrderId, verifiedAmountPaise) {
   const assertOrderMatchesGateway = (orderTotal, gatewayOrderId) => {
     if (gatewayOrderId && verifiedGatewayOrderId && gatewayOrderId !== verifiedGatewayOrderId) {
       throw new Error('Gateway order ID mismatch.');
     }
-    if (verifiedAmountPaise != null && verifiedAmountPaise !== Math.round(Number(orderTotal) * 100)) {
+    const expectedPaise = Math.round(Number(orderTotal) * 100);
+    // Allow small P2P dynamic UPI decimal variance (up to +/- ₹5)
+    if (verifiedAmountPaise != null && Math.abs(verifiedAmountPaise - expectedPaise) > 500) {
       throw new Error('Gateway payment amount mismatch.');
     }
   };
@@ -98,7 +134,8 @@ async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId,
     const { data: existing } = await sb
       .from('allie_orders')
       .select('*')
-      .eq('order_number', orderNumber)
+      .or(`order_number.eq.${orderKey},gateway_order_id.eq.${orderKey}`)
+      .limit(1)
       .maybeSingle();
     if (!existing) return null;
     assertOrderMatchesGateway(existing.total, existing.gateway_order_id);
@@ -143,7 +180,9 @@ async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId,
   }
 
   if (isDbConnected()) {
-    const existing = await Order.findOne({ orderNumber });
+    const existing = await Order.findOne({
+      $or: [{ orderNumber: orderKey }, { gatewayOrderId: orderKey }],
+    });
     if (!existing) return null;
     assertOrderMatchesGateway(existing.total, existing.gatewayOrderId);
 
@@ -176,7 +215,9 @@ async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId,
   }
 
   const db = readLocalDb();
-  const idx = (db.orders || []).findIndex((o) => o.orderNumber === orderNumber);
+  const idx = (db.orders || []).findIndex(
+    (o) => o.orderNumber === orderKey || o.gatewayOrderId === orderKey
+  );
   if (idx === -1) return null;
   assertOrderMatchesGateway(db.orders[idx].total, db.orders[idx].gatewayOrderId);
 
@@ -603,7 +644,7 @@ router.post('/verify-payment', async (req, res) => {
     }
 
     // If webhook already confirmed the order, return immediately
-    const existingOrder = await findOrderByNumber(orderNumber);
+    const existingOrder = await findOrderByNumberOrGatewayId(orderNumber);
     if (existingOrder && existingOrder.paymentStatus === 'paid') {
       return res.json({ verified: true, order: existingOrder });
     }

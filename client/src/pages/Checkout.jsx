@@ -76,7 +76,7 @@ export default function Checkout() {
       };
 
       checkReturnPayment();
-      const poll = window.setInterval(checkReturnPayment, 2500);
+      const poll = window.setInterval(checkReturnPayment, 2000);
       return () => {
         stopped = true;
         window.clearInterval(poll);
@@ -85,7 +85,7 @@ export default function Checkout() {
     return undefined;
   }, [searchParams]);
 
-  // Auto-poll FamGateway every 2.5s and immediately on tab focus/visibility while waiting for UPI payment
+  // Auto-poll every 2s and immediately on tab focus/visibility while waiting for UPI payment
   useEffect(() => {
     if (!pendingPayment || confirmedOrder) return undefined;
     let active = true;
@@ -106,14 +106,14 @@ export default function Checkout() {
           clearCart();
           setConfirmedOrder(res.order);
           refreshUser();
-          showToast('UPI payment auto-confirmed! Order is now paid.');
+          showToast('Thank you! Your payment is verified and order is confirmed.');
         }
       } catch {
         // Keep polling silently until paid
       }
     };
 
-    const interval = window.setInterval(checkPayment, 2500);
+    const interval = window.setInterval(checkPayment, 2000);
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') checkPayment();
     };
@@ -207,30 +207,81 @@ export default function Checkout() {
   if (confirmedOrder) {
     return (
       <div className="page-wrap">
-        <SEO title="Order Confirmed | ALLIE Footwear" canonicalPath="/checkout" />
-        <div className="glass-panel" style={{ maxWidth: 640, margin: 'auto', textAlign: 'center' }}>
-          <div className="section-label">GATEWAY PAYMENT VERIFIED</div>
-          <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 36, marginBottom: 12 }}>
-            Order {confirmedOrder.orderNumber}
+        <SEO title="Thank You — Order Confirmed | ALLIE" canonicalPath="/checkout" />
+        <div className="glass-panel" style={{ maxWidth: 660, margin: 'auto', textAlign: 'center' }}>
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              background: 'rgba(13, 150, 104, 0.14)',
+              color: 'var(--green)',
+              display: 'grid',
+              placeItems: 'center',
+              margin: '0 auto 14px',
+            }}
+          >
+            <CheckCircle2 size={34} />
+          </div>
+          <div className="section-label">PAYMENT RECEIVED · ORDER CONFIRMED</div>
+          <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 34, marginBottom: 8 }}>
+            Thank You for Your Order!
           </h1>
-          <p style={{ color: 'var(--muted)', lineHeight: 1.7, marginBottom: 18 }}>
-            Your ALLIE footwear allocation is confirmed and queued for Sector 09 dispatch.
-            <br />
-            Payment Status:{' '}
-            <strong style={{ color: 'var(--green)' }}>
-              {confirmedOrder.paymentStatus.toUpperCase()}
-            </strong>{' '}
-            · Reference: <code>{confirmedOrder.paymentId}</code>
+          <p style={{ color: 'var(--muted)', lineHeight: 1.7, marginBottom: 20, fontSize: 14 }}>
+            Your payment has been automatically verified and your ALLIE order is now queued for
+            dispatch. A confirmation receipt is saved in your account.
           </p>
+
+          <div
+            style={{
+              textAlign: 'left',
+              padding: 18,
+              borderRadius: 18,
+              border: '1px solid var(--line)',
+              background: 'rgba(255,255,255,0.75)',
+              display: 'grid',
+              gap: 10,
+              fontSize: 13,
+              marginBottom: 22,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ color: 'var(--muted)' }}>Order Number</span>
+              <strong>{confirmedOrder.orderNumber}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ color: 'var(--muted)' }}>Payment Status</span>
+              <strong style={{ color: 'var(--green)' }}>
+                {confirmedOrder.paymentStatus?.toUpperCase()} · CONFIRMED
+              </strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ color: 'var(--muted)' }}>Transaction / UTR ID</span>
+              <code>{confirmedOrder.paymentId}</code>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ color: 'var(--muted)' }}>Total Paid</span>
+              <strong>Rs. {Number(confirmedOrder.total).toLocaleString('en-IN')}</strong>
+            </div>
+            {confirmedOrder.shippingAddress?.line1 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <span style={{ color: 'var(--muted)' }}>Delivering To</span>
+                <span style={{ textAlign: 'right' }}>
+                  {confirmedOrder.shippingAddress.line1}, {confirmedOrder.shippingAddress.city}
+                </span>
+              </div>
+            )}
+          </div>
+
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link to="/" className="btn btn-primary">
-              Return to Archive
-            </Link>
             {user && (
-              <Link to="/orders" className="btn">
-                View My Orders
+              <Link to="/orders" className="btn btn-primary">
+                Track My Order →
               </Link>
             )}
+            <Link to="/" className={user ? 'btn' : 'btn btn-primary'}>
+              Continue Shopping
+            </Link>
           </div>
         </div>
       </div>
