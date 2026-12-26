@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Lock, ShieldCheck, AlertTriangle, Truck, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -27,7 +27,6 @@ export default function Checkout() {
   const [gateways, setGateways] = useState({ famgateway: true });
   const [loading, setLoading] = useState(false);
   const [verifyingReturn, setVerifyingReturn] = useState(false);
-  const [checkingPayment, setCheckingPayment] = useState(false);
   const [pendingPayment, setPendingPayment] = useState(null);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
@@ -40,7 +39,7 @@ export default function Checkout() {
       .catch(() => {});
   }, []);
 
-  // Verify FamGateway return URL (?order=...&gateway=famgateway)
+  // Verify FamGateway return URL (?order=...&gateway=famgateway) with automatic polling
   useEffect(() => {
     const orderNum = searchParams.get('order');
     const gatewayParam = searchParams.get('gateway');
@@ -48,38 +47,49 @@ export default function Checkout() {
 
     if (cancelled) {
       setError('Payment was cancelled. Your order has not been confirmed.');
-      return;
+      return undefined;
     }
 
     if (orderNum && gatewayParam === 'famgateway') {
+      let stopped = false;
       setVerifyingReturn(true);
-      apiFetch('/orders/verify-payment', {
-        method: 'POST',
-        body: JSON.stringify({ orderNumber: orderNum }),
-      })
-        .then((res) => {
-          if (res.verified && res.order) {
+
+      const checkReturnPayment = async () => {
+        try {
+          const res = await apiFetch('/orders/verify-payment', {
+            method: 'POST',
+            body: JSON.stringify({ orderNumber: orderNum }),
+          });
+          if (!stopped && res.verified && res.order) {
+            stopped = true;
             clearCart();
             setConfirmedOrder(res.order);
+            setVerifyingReturn(false);
             refreshUser();
-            showToast('UPI payment verified. Order confirmed!');
-          } else {
-            setError(
-              `Payment for ${orderNum} is still pending verification. Complete UPI payment and check again.`
-            );
+            showToast('UPI payment auto-confirmed! Order is now paid.');
           }
-        })
-        .catch((err) => {
-          setError(err.message || 'Gateway payment verification failed.');
-        })
-        .finally(() => setVerifyingReturn(false));
+        } catch (err) {
+          if (!stopped) setError(err.message || 'Gateway payment verification failed.');
+        }
+      };
+
+      checkReturnPayment();
+      const poll = window.setInterval(checkReturnPayment, 2500);
+      return () => {
+        stopped = true;
+        window.clearInterval(poll);
+      };
     }
+    return undefined;
   }, [searchParams]);
 
-  // Auto-poll FamGateway every 4 seconds while waiting for UPI payment
+  // Auto-poll FamGateway every 2.5s and immediately on tab focus/visibility while waiting for UPI payment
   useEffect(() => {
     if (!pendingPayment || confirmedOrder) return undefined;
-    const interval = window.setInterval(async () => {
+    let active = true;
+
+    const checkPayment = async () => {
+      if (!active) return;
       try {
         const res = await apiFetch('/orders/verify-payment', {
           method: 'POST',
@@ -88,19 +98,32 @@ export default function Checkout() {
             gatewayOrderId: pendingPayment.gateway.gatewayOrderId,
           }),
         });
-        if (res.verified && res.order) {
-          window.clearInterval(interval);
+        if (active && res.verified && res.order) {
+          active = false;
           setPendingPayment(null);
           clearCart();
           setConfirmedOrder(res.order);
           refreshUser();
-          showToast('UPI payment verified! Order confirmed.');
+          showToast('UPI payment auto-confirmed! Order is now paid.');
         }
       } catch {
-        // Keep polling silently until paid or user cancels
+        // Keep polling silently until paid
       }
-    }, 4000);
-    return () => window.clearInterval(interval);
+    };
+
+    const interval = window.setInterval(checkPayment, 2500);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') checkPayment();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [pendingPayment, confirmedOrder]);
 
   useEffect(() => {
@@ -120,34 +143,6 @@ export default function Checkout() {
 
   const shippingFee = 0;
   const total = subtotal;
-
-  const handleVerifyPendingPayment = async () => {
-    if (!pendingPayment) return;
-    setCheckingPayment(true);
-    setError('');
-    try {
-      const res = await apiFetch('/orders/verify-payment', {
-        method: 'POST',
-        body: JSON.stringify({
-          orderNumber: pendingPayment.order.orderNumber,
-          gatewayOrderId: pendingPayment.gateway.gatewayOrderId,
-        }),
-      });
-      if (res.verified && res.order) {
-        setPendingPayment(null);
-        clearCart();
-        setConfirmedOrder(res.order);
-        refreshUser();
-        showToast('UPI payment verified! Order confirmed.');
-      } else {
-        showToast('Waiting for UPI confirmation. If you just paid, retry in a few seconds.');
-      }
-    } catch (err) {
-      setError(err.message || 'Verification failed.');
-    } finally {
-      setCheckingPayment(false);
-    }
-  };
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -257,7 +252,7 @@ export default function Checkout() {
             Pay Rs. {Number(gateway.payableAmount || order.total).toLocaleString('en-IN')}
           </h1>
           <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 18 }}>
-            Order <strong>{order.orderNumber}</strong> · Auto-checking payment status every 4 seconds
+            Order <strong>{order.orderNumber}</strong> · Auto-confirms automatically as soon as your UPI payment completes
           </p>
 
           {qrImage && (
@@ -296,15 +291,20 @@ export default function Checkout() {
                 Open FamGateway Page
               </a>
             )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={checkingPayment}
-              onClick={handleVerifyPendingPayment}
-            >
-              <CheckCircle2 size={15} />
-              {checkingPayment ? 'Checking...' : "I've Paid · Verify Now"}
-            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 12,
+              color: 'var(--green)',
+              fontWeight: 600,
+              marginBottom: 14,
+            }}
+          >
+            <CheckCircle2 size={15} /> Waiting for automatic UPI confirmation — no manual step needed
           </div>
 
           {error && <p style={{ color: '#ff8aa0', fontSize: 13, marginBottom: 10 }}>{error}</p>}

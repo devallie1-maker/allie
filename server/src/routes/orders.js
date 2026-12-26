@@ -39,19 +39,46 @@ async function verifyFamGatewayOrder(fgOrderId) {
     });
   }
 
+  if (resp.status === 404) {
+    resp = await fetch(
+      `${fg.baseUrl}/api/checkout-status.php?order_id=${encodeURIComponent(fgOrderId)}`,
+      { method: 'GET' }
+    );
+  }
+
   const raw = await resp.json().catch(() => ({}));
-  const data = raw?.data || raw;
+  const data = raw?.data || raw?.result || raw;
   const statusStr = String(data?.status || data?.payment_status || '').toLowerCase();
   const isPaid = Boolean(
     data?.is_paid === true ||
+      data?.is_paid === 1 ||
+      data?.is_paid === '1' ||
       statusStr === 'success' ||
       statusStr === 'paid' ||
-      statusStr === 'completed'
+      statusStr === 'completed' ||
+      statusStr === 'true'
   );
   const utr = String(data?.utr || data?.transaction_id || data?.txn_id || '').trim();
   const paidAmount = data?.amount ?? data?.payable_amount ?? null;
 
   return { isPaid, utr, paidAmount, status: statusStr || 'pending', raw };
+}
+
+async function findOrderByNumber(orderNumber) {
+  if (isSupabaseDbReady()) {
+    const sb = getSupabaseAdmin();
+    const { data } = await sb
+      .from('allie_orders')
+      .select('*')
+      .eq('order_number', orderNumber)
+      .maybeSingle();
+    return mapOrderFromDb(data);
+  }
+  if (isDbConnected()) {
+    return await Order.findOne({ orderNumber });
+  }
+  const db = readLocalDb();
+  return (db.orders || []).find((o) => o.orderNumber === orderNumber) || null;
 }
 
 async function markOrderPaidInDb(orderNumber, paymentId, verifiedGatewayOrderId, verifiedAmountPaise) {
@@ -515,7 +542,7 @@ router.post('/', optionalAuth, async (req, res) => {
   }
 });
 
-// POST /api/orders/verify-payment - Verify FamGateway UPI payment status directly with FamGateway
+// POST /api/orders/verify-payment - Auto-verify FamGateway UPI payment status
 router.post('/verify-payment', async (req, res) => {
   try {
     const { orderNumber, gatewayOrderId } = req.body || {};
@@ -523,7 +550,13 @@ router.post('/verify-payment', async (req, res) => {
       return res.status(400).json({ error: 'orderNumber is required.' });
     }
 
-    const lookupId = String(gatewayOrderId || orderNumber);
+    // If webhook already confirmed the order, return immediately
+    const existingOrder = await findOrderByNumber(orderNumber);
+    if (existingOrder && existingOrder.paymentStatus === 'paid') {
+      return res.json({ verified: true, order: existingOrder });
+    }
+
+    const lookupId = String(gatewayOrderId || existingOrder?.gatewayOrderId || orderNumber);
     const fgCheck = await verifyFamGatewayOrder(lookupId);
 
     if (!fgCheck.isPaid) {
