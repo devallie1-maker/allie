@@ -108,6 +108,10 @@ export default function Checkout() {
           setConfirmedOrder(res.order);
           refreshUser();
           showToast('Thank you! Your payment is verified and order is confirmed.');
+        } else if (active && ['expired', 'failed', 'cancelled'].includes(res.status)) {
+          active = false;
+          setError('This UPI payment session expired or failed. Please try again.');
+          setPendingPayment(null);
         }
       } catch {
         // Keep polling silently until paid

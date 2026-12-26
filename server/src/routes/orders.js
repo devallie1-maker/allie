@@ -68,12 +68,20 @@ async function verifyFamGatewayOrder(fgOrderId) {
 
   const attempts = [
     fetchWithTimeout(
-      `${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`,
+      `${fg.baseUrl}/api/verify-order.php?api_key=${encodeURIComponent(fg.apiKey)}&order_id=${encodeURIComponent(fgOrderId)}`,
       {
         method: 'GET',
         headers: { 'X-Api-Key': fg.apiKey, Authorization: `Bearer ${fg.apiKey}` },
       }
     ),
+    fetchWithTimeout(`${fg.baseUrl}/api/verify-order.php`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key': fg.apiKey,
+      },
+      body: JSON.stringify({ api_key: fg.apiKey, order_id: fgOrderId }),
+    }),
     fetchWithTimeout(
       `${fg.baseUrl}/api/checkout-status.php?order_id=${encodeURIComponent(fgOrderId)}`,
       { method: 'GET' }
@@ -473,7 +481,16 @@ router.post('/', optionalAuth, async (req, res) => {
       });
     }
 
-    const clientBase = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    const forwardedProto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const forwardedHost = req.headers['x-forwarded-host'] || req.get('host');
+    const requestOrigin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : '';
+    const clientBase = (
+      (process.env.CLIENT_URL && !process.env.CLIENT_URL.includes('localhost')
+        ? process.env.CLIENT_URL
+        : requestOrigin) ||
+      process.env.CLIENT_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
     const fgController = new AbortController();
     const fgTimeout = setTimeout(() => fgController.abort(), 12000);
     let fgResp;
