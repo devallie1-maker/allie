@@ -236,14 +236,56 @@ export default function Home() {
       />
 
       <main className={isPreLaunch ? 'prelaunch-locked' : ''}>
+        {/* PRIMARY HERO: ALLIE / EAU DE PARFUM (EXACT REFERENCE IMAGE) */}
+        <section className="parfum-hero" aria-label="ALLIE Eau de Parfum Hero">
+          <div className="parfum-showcase parfum-hero-inner">
+            <div className="parfum-showcase-left">
+              <div className="parfum-eyebrow">ALLIE / EAU DE PARFUM</div>
+              <h1 className="parfum-title">ALLIE</h1>
+              <div className="parfum-subtitle">FEEL THE LIGHT</div>
+              <p className="parfum-copy">
+                A luminous composition inspired by endless skies and soft morning light. Delicate
+                florals blend with airy musk and warm amber to create a fragrance that feels
+                weightless, elegant, and unforgettable.
+              </p>
+
+              <div className="parfum-notes-card">
+                <div className="parfum-notes-title">THE NOTES</div>
+                <ul className="parfum-notes-grid">
+                  <li>White peony</li>
+                  <li>Cashmere musk</li>
+                  <li>Bergamot</li>
+                  <li>White amber</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="parfum-showcase-right">
+              <div className="parfum-watermark" aria-hidden="true">
+                ALLIE
+              </div>
+              {isPreLaunch && (
+                <div className="suspense-veil" style={{ zIndex: 4 }}>
+                  <span className="suspense-pill">Revealing Jan 01</span>
+                </div>
+              )}
+              <img
+                className="parfum-bottle-cutout"
+                src="/allie-mystery-perfume.jpeg"
+                alt="ALLIE Mystery Eau de Parfum"
+              />
+            </div>
+          </div>
+        </section>
+
         {/* STUDIO PERFUME STAGE (REFERENCE VIDEO UI) */}
         <section className="studio-stage" aria-label="Perfume Capsule Studio">
           <div className={`studio-header ${focusedPerfume ? 'dimmed' : ''}`}>
-            <h1 className="studio-title">
+            <h2 className="studio-title">
               Crafted by
               <br />
               allie<span>.</span>
-            </h1>
+            </h2>
 
             <div className="studio-meta">
               <div className="studio-eyebrow">CAPSULE 001 / ALLIE SCENT</div>
@@ -710,48 +752,6 @@ export default function Home() {
                 </div>
               </article>
             ))}
-          </div>
-        </section>
-
-        {/* ALLIE / EAU DE PARFUM EDITORIAL SHOWCASE */}
-        <section className="section">
-          <div className="parfum-showcase">
-            <div className="parfum-showcase-left">
-              <div className="parfum-eyebrow">ALLIE / EAU DE PARFUM</div>
-              <h2 className="parfum-title">ALLIE</h2>
-              <div className="parfum-subtitle">FEEL THE LIGHT</div>
-              <p className="parfum-copy">
-                A luminous composition inspired by endless skies and soft morning light. Delicate
-                florals blend with airy musk and warm amber to create a fragrance that feels
-                weightless, elegant, and unforgettable.
-              </p>
-
-              <div className="parfum-notes-card">
-                <div className="parfum-notes-title">THE NOTES</div>
-                <ul className="parfum-notes-grid">
-                  <li>White peony</li>
-                  <li>Cashmere musk</li>
-                  <li>Bergamot</li>
-                  <li>White amber</li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="parfum-showcase-right">
-              <div className="parfum-watermark" aria-hidden="true">
-                ALLIE
-              </div>
-              {isPreLaunch && (
-                <div className="suspense-veil" style={{ zIndex: 4, borderRadius: 20 }}>
-                  <span className="suspense-pill">Revealing Jan 01</span>
-                </div>
-              )}
-              <img
-                className="parfum-bottle-cutout"
-                src="/allie-mystery-perfume.jpeg"
-                alt="ALLIE Mystery Eau de Parfum"
-              />
-            </div>
           </div>
         </section>
 
