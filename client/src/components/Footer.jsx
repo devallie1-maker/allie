@@ -18,8 +18,8 @@ export default function Footer() {
           />
           ALLIE<span style={{ color: 'var(--gold)' }}>.</span>
         </div>
-        <div style={{ marginTop: 10 }}>
-          Beyond Ordinary © {new Date().getFullYear()}
+        <div style={{ marginTop: 8 }}>
+          A luminous world of ALLIE © {new Date().getFullYear()}
         </div>
       </div>
 

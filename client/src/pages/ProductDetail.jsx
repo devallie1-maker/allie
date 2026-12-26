@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, Truck, RotateCcw } from 'lucide-react';
+import { Package, CheckCircle2, HeartHandshake } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import SEO from '../components/SEO';
@@ -10,6 +10,7 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
   const [allProducts, setAllProducts] = useState([]);
+  const [activeImage, setActiveImage] = useState('');
   const [selectedSize, setSelectedSize] = useState('UK 8');
   const [error, setError] = useState('');
   const { addToCart } = useCart();
@@ -23,6 +24,7 @@ export default function ProductDetail() {
       .then((data) => {
         if (!isCurrent) return;
         setProduct(data);
+        setActiveImage(data.image);
         setSelectedSize(
           data.sizes?.[1] ||
             data.sizes?.[0] ||
@@ -51,7 +53,7 @@ export default function ProductDetail() {
           <h2>Object Not Found</h2>
           <p style={{ color: 'var(--muted)', margin: '12px 0 24px' }}>{error}</p>
           <Link to="/" className="btn btn-primary">
-            Return to Archive
+            Return to Collection
           </Link>
         </div>
       </div>
@@ -61,7 +63,7 @@ export default function ProductDetail() {
   if (!product) {
     return (
       <div className="page-wrap">
-        <div className="glass-panel">Loading Sector 09 specifications...</div>
+        <div className="glass-panel">Loading specifications...</div>
       </div>
     );
   }
@@ -73,11 +75,12 @@ export default function ProductDetail() {
         ? ['S', 'M', 'L', 'XL']
         : ['UK 7', 'UK 8', 'UK 9', 'UK 10'];
   const options = product.sizes?.length ? product.sizes : fallbackOptions;
-  const optionLabel = product.type === 'perfume' ? 'SELECT VOLUME' : 'SELECT SIZE';
+  const optionLabel = product.type === 'perfume' ? 'CHOOSE YOUR VOLUME' : 'SELECT SIZE';
+  const galleryImages = Array.from(new Set([product.image, ...(product.gallery || [])].filter(Boolean)));
   const relatedProducts = allProducts
     .filter((item) => item._id !== product._id)
     .sort((a, b) => Number(b.type === product.type) - Number(a.type === product.type))
-    .slice(0, 4);
+    .slice(0, 3);
 
   return (
     <div className="page-wrap">
@@ -102,75 +105,191 @@ export default function ProductDetail() {
         }}
       />
 
-      <Link to="/#shoes" className="btn" style={{ marginBottom: 24 }}>
-        ← Back to Collection
-      </Link>
+      {/* Breadcrumb matching reference video */}
+      <nav className="breadcrumb-bar" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        <span>/</span>
+        <Link to="/#shoes">Shop</Link>
+        <span>/</span>
+        <span style={{ color: '#361228', fontWeight: 600 }}>{product.name}</span>
+      </nav>
 
-      <div className="glass-panel">
-        <div className="modal-content">
-          <div className="modal-image">
-            <img src={product.image} alt={product.name} style={{ height: 460 }} />
+      <div className="pdp-grid">
+        {/* LEFT STAGE */}
+        <div>
+          <div className="pdp-stage-card">
+            <div className="parfum-watermark" aria-hidden="true">
+              ALLIE
+            </div>
+            <img src={activeImage || product.image} alt={product.name} />
+            <span className="pdp-collection-badge">✦ THE ALLIE COLLECTION</span>
           </div>
-          <div className="modal-info">
-            <div className="product-category">{product.category}</div>
-            <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 42, margin: '10px 0' }}>
-              {product.name}
-            </h1>
-            <p>{product.description}</p>
-            {product.lore && <p style={{ color: 'var(--ink)', fontWeight: 500 }}>{product.lore}</p>}
 
-            <div className="modal-price">
-              ₹{Number(product.price).toLocaleString('en-IN')}
-              <span style={{ fontSize: 12, color: 'var(--green)', marginLeft: 14 }}>
-                {product.stock > 0 ? `${product.stock} units in vault` : 'Sold Out'}
-              </span>
-            </div>
-
-            <div style={{ fontSize: 11, color: 'var(--muted)', letterSpacing: '0.14em', marginBottom: 8 }}>
-              {optionLabel}
-            </div>
-            <div className="size-grid">
-              {options.map((s) => (
+          {galleryImages.length > 1 && (
+            <div className="pdp-thumbs">
+              {galleryImages.map((imgUrl) => (
                 <button
-                  key={s}
-                  className={`size-chip ${selectedSize === s ? 'active' : ''}`}
-                  onClick={() => setSelectedSize(s)}
+                  key={imgUrl}
+                  type="button"
+                  className={`pdp-thumb ${activeImage === imgUrl ? 'active' : ''}`}
+                  onClick={() => setActiveImage(imgUrl)}
                 >
-                  {s}
+                  <img src={imgUrl} alt={product.name} />
                 </button>
               ))}
             </div>
+          )}
+        </div>
 
-            <div className="product-purchase-actions">
-              <button
-                className="btn"
-                disabled={product.stock <= 0}
-                onClick={() => addToCart(product, selectedSize)}
-              >
-                Add to Bag +
-              </button>
-              <button
-                className="btn btn-primary"
-                disabled={product.stock <= 0}
-                onClick={() => {
-                  addToCart(product, selectedSize);
-                  navigate('/checkout');
-                }}
-              >
-                Buy Now →
-              </button>
+        {/* RIGHT DETAILS */}
+        <div>
+          <Link
+            to="/#shoes"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12,
+              color: 'var(--muted)',
+              textDecoration: 'none',
+              marginBottom: 16,
+            }}
+          >
+            ← Back to the collection
+          </Link>
+
+          <div className="product-category">{product.category}</div>
+          <h1
+            style={{
+              fontFamily: 'Playfair Display, Georgia, serif',
+              fontSize: 'clamp(34px, 4.5vw, 48px)',
+              fontWeight: 600,
+              color: '#361228',
+              margin: '6px 0 12px',
+            }}
+          >
+            {product.name}
+          </h1>
+          <p style={{ color: 'var(--muted)', fontSize: 15, lineHeight: 1.7, marginBottom: 16 }}>
+            {product.description}
+          </p>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginBottom: 18,
+            }}
+          >
+            <div className="modal-price" style={{ marginBottom: 0 }}>
+              ₹{Number(product.price).toLocaleString('en-IN')}
+              {product.compareAtPrice && (
+                <span
+                  style={{
+                    fontSize: 15,
+                    color: 'var(--muted)',
+                    textDecoration: 'line-through',
+                    marginLeft: 12,
+                    fontWeight: 400,
+                  }}
+                >
+                  ₹{Number(product.compareAtPrice).toLocaleString('en-IN')}
+                </span>
+              )}
             </div>
+            <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 600 }}>
+              ● {product.stock > 0 ? 'Available to order' : 'Out of stock'}
+            </span>
+          </div>
 
-            <div className="trust-strip">
-              <span>
-                <ShieldCheck size={14} color="var(--green)" /> 100% Authentic Studio Batch
-              </span>
-              <span>
-                <Truck size={14} color="var(--green)" /> Free Pan-India Shipping
-              </span>
-              <span>
-                <RotateCcw size={14} color="var(--green)" /> 7-Day Easy Returns
-              </span>
+          {product.type === 'perfume' && (
+            <div className="pdp-spec-card">
+              <div className="pdp-spec-row">
+                <span className="pdp-spec-label">THE SCENT</span>
+                <span>Floral · Cashmere musk · Amber</span>
+              </div>
+              <div className="pdp-spec-row">
+                <span className="pdp-spec-label">FRAGRANCE NOTES</span>
+                <span>{product.lore || 'White peony · Bergamot · White amber'}</span>
+              </div>
+              <div className="pdp-spec-row">
+                <span className="pdp-spec-label">CONCENTRATION</span>
+                <span>Eau de parfum</span>
+              </div>
+            </div>
+          )}
+
+          <div
+            style={{
+              fontSize: 10,
+              fontWeight: 700,
+              color: 'var(--muted)',
+              letterSpacing: '0.16em',
+              marginBottom: 10,
+            }}
+          >
+            {optionLabel}
+          </div>
+          <div className="size-grid">
+            {options.map((s) => (
+              <button
+                key={s}
+                className={`size-chip ${selectedSize === s ? 'active' : ''}`}
+                onClick={() => setSelectedSize(s)}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          <div className="product-purchase-actions">
+            <button
+              className="btn btn-primary"
+              disabled={product.stock <= 0}
+              onClick={() => addToCart(product, selectedSize)}
+            >
+              Add to bag →
+            </button>
+            <button
+              className="btn"
+              disabled={product.stock <= 0}
+              onClick={() => {
+                addToCart(product, selectedSize);
+                navigate('/checkout');
+              }}
+            >
+              Buy now
+            </button>
+          </div>
+
+          <div className="pdp-assurance-list">
+            <div className="pdp-assurance-item">
+              <Package size={17} color="var(--plum)" />
+              <div>
+                <strong>Thoughtful delivery</strong>
+                <small>Shipping details are shown at checkout.</small>
+              </div>
+            </div>
+            <div className="pdp-assurance-item">
+              <CheckCircle2 size={17} color="var(--plum)" />
+              <div>
+                <strong>Free shipping on all orders</strong>
+                <small>Complimentary pan-India shipping with live tracking.</small>
+              </div>
+            </div>
+            <div className="pdp-assurance-item">
+              <HeartHandshake size={17} color="var(--plum)" />
+              <div>
+                <strong>Need a hand?</strong>
+                <small>
+                  <Link to="/contact" style={{ color: 'var(--plum)' }}>
+                    Our team is here to help.
+                  </Link>
+                </small>
+              </div>
             </div>
           </div>
         </div>
@@ -180,17 +299,15 @@ export default function ProductDetail() {
         <section className="related-products">
           <div className="section-head">
             <div>
-              <div className="section-label">CONTINUE EXPLORING</div>
-              <h2 className="section-title">YOU MAY <span>ALSO LIKE.</span></h2>
+              <div className="section-label">MORE FROM ALLIE</div>
+              <h2 className="section-title">
+                EXPLORE THE <span>COLLECTION.</span>
+              </h2>
             </div>
           </div>
           <div className="related-products-grid">
             {relatedProducts.map((item) => (
-              <Link
-                className="related-product-card"
-                key={item._id}
-                to={`/product/${item.slug}`}
-              >
+              <Link className="related-product-card" key={item._id} to={`/product/${item.slug}`}>
                 <img src={item.image} alt={item.name} loading="lazy" />
                 <div className="product-category">{item.category}</div>
                 <h3>{item.name}</h3>
@@ -203,4 +320,3 @@ export default function ProductDetail() {
     </div>
   );
 }
-
