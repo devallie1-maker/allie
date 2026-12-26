@@ -1,7 +1,8 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe } from 'lucide-react';
+import { Lock, Shield, RefreshCw, Download, Eye, Radio, Printer, Globe, Sliders } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { DEFAULT_IMAGE_ADJUST, processStudioImage } from '../lib/imageStudio';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import SEO from '../components/SEO';
@@ -80,6 +81,13 @@ export default function SuperAdmin() {
   const [editingId, setEditingId] = useState(null);
   const [prodForm, setProdForm] = useState(EMPTY_PRODUCT);
   const [loading, setLoading] = useState(false);
+
+  // Studio Image Auto-Fit & Editor state
+  const [rawImageSrc, setRawImageSrc] = useState('');
+  const [rawFileName, setRawFileName] = useState('product.jpg');
+  const [imgAdjust, setImgAdjust] = useState(DEFAULT_IMAGE_ADJUST);
+  const [imgPreview, setImgPreview] = useState('');
+  const [processingImg, setProcessingImg] = useState(false);
 
   const loadAll = async (silent = false) => {
     try {
@@ -293,28 +301,62 @@ export default function SuperAdmin() {
     );
   }
 
+  const uploadProcessedDataUrl = async (dataUrl, fileName) => {
+    const res = await apiFetch('/admin/upload', {
+      method: 'POST',
+      body: JSON.stringify({ fileName, dataUrl }),
+    });
+    setProdForm((f) => ({ ...f, image: res.url }));
+    showToast(
+      res.storage === 'supabase'
+        ? 'Studio-fitted image uploaded to Supabase Storage.'
+        : 'Studio-fitted image ready.'
+    );
+  };
+
   // Handlers
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async () => {
+      const raw = String(reader.result || '');
+      const baseName = file.name.replace(/\.[^.]+$/, '') + '-studio.jpg';
+      setRawImageSrc(raw);
+      setRawFileName(baseName);
+      setImgAdjust(DEFAULT_IMAGE_ADJUST);
+      setProcessingImg(true);
       try {
-        const res = await apiFetch('/admin/upload', {
-          method: 'POST',
-          body: JSON.stringify({ fileName: file.name, dataUrl: reader.result }),
-        });
-        setProdForm((f) => ({ ...f, image: res.url }));
-        showToast(
-          res.storage === 'supabase'
-            ? 'Uploaded to Supabase Storage.'
-            : 'Image attached (inline fallback).'
-        );
+        const fitted = await processStudioImage(raw, DEFAULT_IMAGE_ADJUST);
+        setImgPreview(fitted);
+        await uploadProcessedDataUrl(fitted, baseName);
       } catch (err) {
-        showToast(err.message);
+        showToast(err.message || 'Auto-fit failed, uploading original.');
+        try {
+          await uploadProcessedDataUrl(raw, file.name);
+        } catch (upErr) {
+          showToast(upErr.message);
+        }
+      } finally {
+        setProcessingImg(false);
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleApplyImageAdjust = async () => {
+    const src = rawImageSrc || prodForm.image;
+    if (!src) return;
+    setProcessingImg(true);
+    try {
+      const fitted = await processStudioImage(src, imgAdjust);
+      setImgPreview(fitted);
+      await uploadProcessedDataUrl(fitted, rawFileName);
+    } catch (err) {
+      showToast(err.message || 'Could not apply image adjustments.');
+    } finally {
+      setProcessingImg(false);
+    }
   };
 
   const handleSaveProduct = async (e) => {
@@ -1086,10 +1128,147 @@ export default function SuperAdmin() {
                 />
               </div>
               <div className="field">
-                <label>Upload Image (Supabase Storage)</label>
+                <label>Upload Image (Auto-Fits Size &amp; Opacity)</label>
                 <input type="file" accept="image/*" onChange={handleImageUpload} />
               </div>
             </div>
+
+            {(rawImageSrc || prodForm.image) && (
+              <div
+                style={{
+                  borderRadius: 18,
+                  border: '1px solid var(--line)',
+                  background: 'rgba(255,255,255,0.65)',
+                  padding: 18,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 18,
+                  alignItems: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    borderRadius: 16,
+                    background: 'linear-gradient(135deg, #edf3fa 0%, #f7eff5 100%)',
+                    height: 240,
+                    display: 'grid',
+                    placeItems: 'center',
+                    padding: 12,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <img
+                    src={imgPreview || prodForm.image}
+                    alt="Studio Preview"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      objectFit: 'contain',
+                      mixBlendMode: 'multiply',
+                      opacity: rawImageSrc ? 1 : imgAdjust.opacity,
+                      transform: rawImageSrc ? 'none' : `scale(${imgAdjust.scale})`,
+                      filter: rawImageSrc
+                        ? 'none'
+                        : `brightness(${imgAdjust.brightness}) contrast(${imgAdjust.contrast})`,
+                    }}
+                  />
+                </div>
+
+                <div className="form-grid" style={{ gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13 }}>
+                    <Sliders size={15} color="var(--plum)" /> Studio Image Editor (Size, Opacity &amp; Blend)
+                  </div>
+
+                  <label style={{ fontSize: 11, color: 'var(--muted)', display: 'grid', gap: 4 }}>
+                    Size / Zoom ({Math.round(imgAdjust.scale * 100)}%)
+                    <input
+                      type="range"
+                      min="0.6"
+                      max="1.45"
+                      step="0.05"
+                      value={imgAdjust.scale}
+                      onChange={(e) =>
+                        setImgAdjust((a) => ({ ...a, scale: Number(e.target.value) }))
+                      }
+                    />
+                  </label>
+
+                  <label style={{ fontSize: 11, color: 'var(--muted)', display: 'grid', gap: 4 }}>
+                    Opacity ({Math.round(imgAdjust.opacity * 100)}%)
+                    <input
+                      type="range"
+                      min="0.4"
+                      max="1"
+                      step="0.05"
+                      value={imgAdjust.opacity}
+                      onChange={(e) =>
+                        setImgAdjust((a) => ({ ...a, opacity: Number(e.target.value) }))
+                      }
+                    />
+                  </label>
+
+                  <label style={{ fontSize: 11, color: 'var(--muted)', display: 'grid', gap: 4 }}>
+                    Brightness ({Math.round(imgAdjust.brightness * 100)}%) / Contrast ({Math.round(imgAdjust.contrast * 100)}%)
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <input
+                        type="range"
+                        min="0.75"
+                        max="1.3"
+                        step="0.03"
+                        value={imgAdjust.brightness}
+                        onChange={(e) =>
+                          setImgAdjust((a) => ({ ...a, brightness: Number(e.target.value) }))
+                        }
+                      />
+                      <input
+                        type="range"
+                        min="0.8"
+                        max="1.4"
+                        step="0.03"
+                        value={imgAdjust.contrast}
+                        onChange={(e) =>
+                          setImgAdjust((a) => ({ ...a, contrast: Number(e.target.value) }))
+                        }
+                      />
+                    </div>
+                  </label>
+
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={imgAdjust.cleanBg}
+                      onChange={(e) =>
+                        setImgAdjust((a) => ({ ...a, cleanBg: e.target.checked }))
+                      }
+                    />
+                    Auto-remove white background for studio blend
+                  </label>
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ minHeight: 38, padding: '0 16px', fontSize: 12 }}
+                      disabled={processingImg}
+                      onClick={handleApplyImageAdjust}
+                    >
+                      {processingImg ? 'Fitting...' : 'Apply & Upload Fit'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ minHeight: 38, padding: '0 14px', fontSize: 12 }}
+                      onClick={() => {
+                        setImgAdjust(DEFAULT_IMAGE_ADJUST);
+                        setImgPreview('');
+                      }}
+                    >
+                      Reset Auto-Fix
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="field">
               <label>Description</label>
