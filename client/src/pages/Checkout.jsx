@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Lock, ShieldCheck, AlertTriangle, Truck, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Lock, ShieldCheck, AlertTriangle, Truck, RotateCcw, CheckCircle2, Loader2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 import SEO from '../components/SEO';
 import UpiAppLogos from '../components/UpiAppLogos';
+import OrderReceipt from '../components/OrderReceipt';
 
 export default function Checkout() {
   const { items, subtotal, clearCart, showToast } = useCart();
@@ -190,14 +191,15 @@ export default function Checkout() {
   if (verifyingReturn) {
     return (
       <div className="page-wrap">
-        <SEO title="Verifying Payment | ALLIE Footwear" canonicalPath="/checkout" />
+        <SEO title="Verifying Payment | ALLIE" canonicalPath="/checkout" />
         <div className="glass-panel" style={{ maxWidth: 520, margin: 'auto', textAlign: 'center' }}>
-          <div className="section-label">GATEWAY VERIFICATION</div>
+          <Loader2 size={34} className="spin-icon" style={{ margin: '0 auto 12px', color: 'var(--plum)' }} />
+          <div className="section-label">AUTOMATIC VERIFICATION</div>
           <h1 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 28, marginBottom: 10 }}>
             Confirming Payment...
           </h1>
           <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-            Verifying your transaction with the payment gateway. Please wait.
+            Verifying your UPI transaction automatically. Please wait a moment.
           </p>
         </div>
       </div>
@@ -208,7 +210,7 @@ export default function Checkout() {
     return (
       <div className="page-wrap">
         <SEO title="Thank You — Order Confirmed | ALLIE" canonicalPath="/checkout" />
-        <div className="glass-panel" style={{ maxWidth: 660, margin: 'auto', textAlign: 'center' }}>
+        <div className="glass-panel" style={{ maxWidth: 680, margin: 'auto', textAlign: 'center' }}>
           <div
             style={{
               width: 64,
@@ -229,48 +231,11 @@ export default function Checkout() {
           </h1>
           <p style={{ color: 'var(--muted)', lineHeight: 1.7, marginBottom: 20, fontSize: 14 }}>
             Your payment has been automatically verified and your ALLIE order is now queued for
-            dispatch. A confirmation receipt is saved in your account.
+            dispatch. Save or print your official receipt below.
           </p>
 
-          <div
-            style={{
-              textAlign: 'left',
-              padding: 18,
-              borderRadius: 18,
-              border: '1px solid var(--line)',
-              background: 'rgba(255,255,255,0.75)',
-              display: 'grid',
-              gap: 10,
-              fontSize: 13,
-              marginBottom: 22,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ color: 'var(--muted)' }}>Order Number</span>
-              <strong>{confirmedOrder.orderNumber}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ color: 'var(--muted)' }}>Payment Status</span>
-              <strong style={{ color: 'var(--green)' }}>
-                {confirmedOrder.paymentStatus?.toUpperCase()} · CONFIRMED
-              </strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ color: 'var(--muted)' }}>Transaction / UTR ID</span>
-              <code>{confirmedOrder.paymentId}</code>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ color: 'var(--muted)' }}>Total Paid</span>
-              <strong>Rs. {Number(confirmedOrder.total).toLocaleString('en-IN')}</strong>
-            </div>
-            {confirmedOrder.shippingAddress?.line1 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <span style={{ color: 'var(--muted)' }}>Delivering To</span>
-                <span style={{ textAlign: 'right' }}>
-                  {confirmedOrder.shippingAddress.line1}, {confirmedOrder.shippingAddress.city}
-                </span>
-              </div>
-            )}
+          <div style={{ marginBottom: 22 }}>
+            <OrderReceipt order={confirmedOrder} />
           </div>
 
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -361,7 +326,7 @@ export default function Checkout() {
               marginBottom: 14,
             }}
           >
-            <CheckCircle2 size={15} /> Waiting for automatic UPI confirmation — no manual step needed
+            <Loader2 size={15} className="spin-icon" /> Listening for automatic UPI confirmation...
           </div>
 
           {error && <p style={{ color: '#ff8aa0', fontSize: 13, marginBottom: 10 }}>{error}</p>}
@@ -663,8 +628,15 @@ export default function Checkout() {
             {error && <p style={{ color: '#ff8aa0', fontSize: 13 }}>{error}</p>}
 
             <button className="btn btn-primary" type="submit" disabled={loading}>
-              <ShieldCheck size={16} />
-              {loading ? 'Opening Secure Payment...' : `Pay Rs. ${total.toLocaleString('en-IN')} Securely →`}
+              {loading ? (
+                <>
+                  <Loader2 size={16} className="spin-icon" /> Creating Secure UPI QR...
+                </>
+              ) : (
+                <>
+                  <ShieldCheck size={16} /> Pay Rs. {total.toLocaleString('en-IN')} Securely →
+                </>
+              )}
             </button>
 
             <div className="trust-strip" style={{ marginTop: 4 }}>

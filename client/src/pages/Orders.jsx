@@ -4,6 +4,7 @@ import { Printer, Truck, CheckCircle2, Clock } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import SEO from '../components/SEO';
+import { openOfficialReceiptPrint } from '../components/OrderReceipt';
 
 const ORDER_STEPS = ['pending', 'processing', 'shipped', 'delivered'];
 
@@ -254,11 +255,11 @@ export default function Orders() {
                       <button
                         type="button"
                         className="size-chip"
-                        onClick={() => window.print()}
-                        title="Print Order Receipt"
+                        onClick={() => openOfficialReceiptPrint(o)}
+                        title="Print or Save Official Receipt"
                       >
                         <Printer size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                        Print Receipt
+                        Official Receipt
                       </button>
                     </div>
 

@@ -54,42 +54,49 @@ async function verifyFamGatewayOrder(fgOrderId) {
   const fg = getFamGatewayConfig();
   if (!fg) throw new Error('UPI payment gateway is not configured on the server.');
 
+  const fetchWithTimeout = async (url, options = {}, ms = 7000) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const resp = await fetch(url, { ...options, signal: controller.signal });
+      const raw = await resp.json().catch(() => ({}));
+      return { ok: resp.ok, parsed: extractFamGatewayState(raw) };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const attempts = [
-    () =>
-      fetch(`${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`, {
+    fetchWithTimeout(
+      `${fg.baseUrl}/api/verify-order.php?order_id=${encodeURIComponent(fgOrderId)}`,
+      {
         method: 'GET',
         headers: { 'X-Api-Key': fg.apiKey, Authorization: `Bearer ${fg.apiKey}` },
-      }),
-    () =>
-      fetch(`${fg.baseUrl}/api/checkout-status.php?order_id=${encodeURIComponent(fgOrderId)}`, {
-        method: 'GET',
-      }),
-    () =>
-      fetch(`${fg.baseUrl}/api/check-order-status`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Api-Key': fg.apiKey,
-          Authorization: `Bearer ${fg.apiKey}`,
-        },
-        body: JSON.stringify({ api_key: fg.apiKey, order_id: fgOrderId }),
-      }),
+      }
+    ),
+    fetchWithTimeout(
+      `${fg.baseUrl}/api/checkout-status.php?order_id=${encodeURIComponent(fgOrderId)}`,
+      { method: 'GET' }
+    ),
+    fetchWithTimeout(`${fg.baseUrl}/api/check-order-status`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key': fg.apiKey,
+        Authorization: `Bearer ${fg.apiKey}`,
+      },
+      body: JSON.stringify({ api_key: fg.apiKey, order_id: fgOrderId }),
+    }),
   ];
 
+  const settled = await Promise.allSettled(attempts);
   let lastParsed = { isPaid: false, utr: '', paidAmount: null, status: 'pending', raw: {} };
 
-  for (const runAttempt of attempts) {
-    try {
-      const resp = await runAttempt();
-      const raw = await resp.json().catch(() => ({}));
-      const parsed = extractFamGatewayState(raw);
-      if (parsed.isPaid) return parsed;
-      if (resp.ok && parsed.hasStatusField) {
-        lastParsed = parsed;
-      }
-    } catch {
-      // Try next verification endpoint
-    }
+  for (const res of settled) {
+    if (res.status !== 'fulfilled') continue;
+    const { ok, parsed } = res.value;
+    if (parsed.isPaid) return parsed;
+    if (ok && parsed.hasStatusField) lastParsed = parsed;
   }
 
   return lastParsed;
@@ -467,24 +474,39 @@ router.post('/', optionalAuth, async (req, res) => {
     }
 
     const clientBase = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
-    const fgResp = await fetch(`${fg.baseUrl}/api/create-order`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Api-Key': fg.apiKey,
-      },
-      body: JSON.stringify({
-        api_key: fg.apiKey,
-        order_id: orderNumber,
-        amount: Number(total).toFixed(2),
-        customer_name: String(customerName).trim(),
-        customer_email: normalizedEmail,
-        customer_phone: String(customerPhone || '').trim() || '9999999999',
-        note: `ALLIE Order ${orderNumber}`,
-        redirect_url: `${clientBase}/checkout?order=${orderNumber}&gateway=famgateway`,
-        webhook_url: `${clientBase}/api/orders/famgateway-webhook`,
-      }),
-    });
+    const fgController = new AbortController();
+    const fgTimeout = setTimeout(() => fgController.abort(), 12000);
+    let fgResp;
+    try {
+      fgResp = await fetch(`${fg.baseUrl}/api/create-order`, {
+        method: 'POST',
+        signal: fgController.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Api-Key': fg.apiKey,
+        },
+        body: JSON.stringify({
+          api_key: fg.apiKey,
+          order_id: orderNumber,
+          amount: Number(total).toFixed(2),
+          customer_name: String(customerName).trim(),
+          customer_email: normalizedEmail,
+          customer_phone: String(customerPhone || '').trim() || '9999999999',
+          note: `ALLIE Order ${orderNumber}`,
+          redirect_url: `${clientBase}/checkout?order=${orderNumber}&gateway=famgateway`,
+          webhook_url: `${clientBase}/api/orders/famgateway-webhook`,
+        }),
+      });
+    } catch (fetchErr) {
+      if (fetchErr?.name === 'AbortError') {
+        return res.status(504).json({
+          error: 'Payment gateway timed out while creating UPI QR. Please try again.',
+        });
+      }
+      throw fetchErr;
+    } finally {
+      clearTimeout(fgTimeout);
+    }
 
     const fgRaw = await fgResp.json().catch(() => ({}));
     const fgData = fgRaw?.data || fgRaw;

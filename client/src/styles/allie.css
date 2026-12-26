@@ -1908,6 +1908,19 @@ footer {
   gap: 12px;
 }
 
+@keyframes spin360 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: spin360 0.85s linear infinite;
+}
+
 /* =========================================================
    MOBILE APP SHELL & PHONE-FIRST RESPONSIVENESS
 ========================================================= */
