@@ -462,8 +462,8 @@ a {
   z-index: 5;
   display: grid;
   place-items: center;
-  background: rgba(242, 241, 236, 0.22);
-  backdrop-filter: blur(4px);
+  background: transparent;
+  pointer-events: none;
 }
 
 .suspense-pill {
